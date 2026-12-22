@@ -82,7 +82,7 @@ require __DIR__ . '/includes/header.php';
   <?php if ($featuredProperty): ?>
     <article class="featured-property">
       <div class="featured-visual">
-        <?php if (currentUser() && $featuredProperty['image']): ?>
+        <?php if ($featuredProperty['image']): ?>
           <img src="/uploads/<?= e($featuredProperty['image']) ?>" alt="<?= e($featuredProperty['title']) ?>">
         <?php else: ?>
           <div class="featured-placeholder"><span>Pronë e veçuar</span><strong><?= e($featuredProperty['city']) ?></strong></div>
@@ -118,16 +118,11 @@ require __DIR__ . '/includes/header.php';
 <?php foreach ($properties as $p): ?>
   <div class="col-md-6 col-lg-4">
     <div class="card property-card h-100">
-      <?php if (currentUser() && $p['image']): ?>
+      <?php if ($p['image']): ?>
         <img src="/uploads/<?= e($p['image']) ?>" class="property-image" alt="<?= e($p['title']) ?>">
       <?php else: ?>
-        <div class="property-image bg-dark d-flex flex-column align-items-center justify-content-center text-white text-center p-3">
-          <?php if (!currentUser()): ?>
-            <span class="fw-semibold mb-2">Fotot janë për përdoruesit e kyçur</span>
-            <a class="btn btn-sm btn-light" href="/login.php">Kyçu për t'i parë</a>
-          <?php else: ?>
-            <span>Pa foto</span>
-          <?php endif; ?>
+        <div class="property-image bg-dark d-flex align-items-center justify-content-center text-white text-center p-3">
+          <span>Pa foto</span>
         </div>
       <?php endif; ?>
       <div class="card-body">
