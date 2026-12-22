@@ -1,132 +1,139 @@
 <?php
-require_once __DIR__.'/includes/bootstrap.php';
-$user=requireRole(['admin','agent']); $isAdmin=$user['role']==='admin';
-
-function storeUploadedPropertyImages(int $propertyId): ?string
-{
-  $files=$_FILES['images']??null;
-  if (!is_array($files)||!isset($files['name'],$files['tmp_name'],$files['error'],$files['size'])||!is_array($files['name'])) return null;
-  if (!array_filter($files['error'],static fn($error):bool=>$error!==UPLOAD_ERR_NO_FILE)) return null;
-
-  $uploadDir=__DIR__.'/uploads';
-  if ((!is_dir($uploadDir)&&!mkdir($uploadDir,0755,true)&&!is_dir($uploadDir))||!is_writable($uploadDir)) {
-    return 'Dosja për fotografi nuk mund të krijohet ose nuk lejon shkrimin.';
-  }
-
-  $errors=[];
-  foreach ($files['name'] as $i=>$original) {
-    $error=$files['error'][$i]??UPLOAD_ERR_NO_FILE;
-    if ($error===UPLOAD_ERR_NO_FILE) continue;
-    if ($error!==UPLOAD_ERR_OK) {
-      $errors[]=(string)$original.': ngarkimi dështoi.';
-      continue;
-    }
-
-    $tmp=$files['tmp_name'][$i]??'';
-    $ext=strtolower(pathinfo((string)$original,PATHINFO_EXTENSION));
-    if (!is_uploaded_file($tmp)||!in_array($ext,['jpg','jpeg','png','webp'],true)||(int)$files['size'][$i]>5*1024*1024) {
-      $errors[]=(string)$original.': lejohet vetëm JPG, PNG ose WEBP deri në 5MB.';
-      continue;
-    }
-
-    $name=bin2hex(random_bytes(16)).'.'.$ext;
-    if (!move_uploaded_file($tmp,$uploadDir.'/'.$name)) {
-      $errors[]=(string)$original.': nuk mund të ruhet në server.';
-      continue;
-    }
-
-    $image=db()->prepare("INSERT INTO property_images(property_id,image_path) VALUES(?,?)");
-    $image->execute([$propertyId,$name]);
-  }
-
-  return $errors ? 'Prona u ruajt, por disa fotografi nuk u ngarkuan: '.implode(' ',$errors) : null;
+require_once __DIR__ . '/includes/bootstrap.php';
+$id = (int)($_GET['id'] ?? 0);
+$stmt = db()->prepare("SELECT p.*,c.name category_name,u.name agent_name,u.email agent_email,
+  (SELECT image_path FROM property_images WHERE property_id=p.id ORDER BY id LIMIT 1) image
+  FROM properties p JOIN categories c ON c.id=p.category_id JOIN users u ON u.id=p.user_id
+  WHERE p.id=? AND p.status='active'");
+$stmt->execute([$id]); $property = $stmt->fetch();
+if (!$property) { http_response_code(404); exit('Prona nuk u gjet.'); }
+$user = currentUser();
+$isSale = $property['listing_type'] === 'Sale';
+$notAvailable = in_array($property['offer_label'], ['reserved','sold'], true);
+$existingOffer = null;
+if ($isSale && $user && $user['role'] === 'buyer') {
+  $offerQuery = db()->prepare("SELECT * FROM inquiries WHERE property_id=? AND buyer_id=? AND inquiry_type='purchase' AND status='Pending' ORDER BY id DESC LIMIT 1");
+  $offerQuery->execute([$id,$user['id']]);
+  $existingOffer = $offerQuery->fetch() ?: null;
 }
-
-if ($_SERVER['REQUEST_METHOD']==='POST') {
-  $action=$_POST['action']??'';
-  if ($action==='delete_image') {
-    $imageId=(int)$_POST['image_id']; $propertyId=(int)$_POST['property_id'];
-    $check=db()->prepare("SELECT pi.* FROM property_images pi JOIN properties p ON p.id=pi.property_id WHERE pi.id=?".($isAdmin?'':" AND p.user_id=?"));
-    $check->execute($isAdmin?[$imageId]:[$imageId,$user['id']]);
-    if ($image=$check->fetch()) {
-      $file=__DIR__.'/uploads/'.$image['image_path'];
-      if (is_file($file)) unlink($file);
-      $d=db()->prepare("DELETE FROM property_images WHERE id=?"); $d->execute([$imageId]);
-      flash('success','Fotografia u fshi.');
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  if ($notAvailable) {
+    flash('error',$property['offer_label']==='sold'?'Kjo pronë është shitur dhe nuk pranon më kërkesa.':'Kjo pronë është e rezervuar dhe nuk pranon kërkesa të reja.');
+    redirect('/property.php?id='.$id);
+  } elseif ($isSale && (!$user || $user['role'] !== 'buyer')) {
+    if ($user) {
+      flash('error','Vetëm blerësit mund të dërgojnë ofertë për blerje.');
+      redirect('/property.php?id='.$id);
     }
-    redirect('/properties.php?edit='.$propertyId);
-  } elseif ($action==='delete') {
-    $id=(int)$_POST['id'];
-    $check=db()->prepare("SELECT id FROM properties WHERE id=?".($isAdmin?'':" AND user_id=?"));
-    $check->execute($isAdmin?[$id]:[$id,$user['id']]);
-    if ($check->fetch()) { $d=db()->prepare("DELETE FROM properties WHERE id=?"); $d->execute([$id]); flash('success','Prona u fshi.'); }
-  } elseif ($action==='save') {
-    $id=(int)($_POST['id']??0); $title=trim($_POST['title']??''); $description=trim($_POST['description']??'');
-    $city=trim($_POST['city']??''); $address=trim($_POST['address']??''); $area=(float)($_POST['area_m2']??0);
-    $price=(float)($_POST['price']??0); $category=(int)$_POST['category_id']; $type=$_POST['listing_type']??''; $status=$_POST['status']??'inactive';
-    $offerLabel=$_POST['offer_label']??'none';
-    $latitudeInput=trim($_POST['latitude']??''); $longitudeInput=trim($_POST['longitude']??'');
-    $coordinatesValid=is_numeric($latitudeInput)&&is_numeric($longitudeInput)&&(float)$latitudeInput>=-90&&(float)$latitudeInput<=90&&(float)$longitudeInput>=-180&&(float)$longitudeInput<=180;
-    $latitude=$coordinatesValid?(float)$latitudeInput:null;
-    $longitude=$coordinatesValid?(float)$longitudeInput:null;
-    if (!$title||!$description||!$city||!$address||$area<=0||$price<=0||$category<=0||!in_array($type,['Sale','Rent'],true)||!in_array($status,['active','inactive'],true)||!in_array($offerLabel,['none','new','discount','reserved','sold'],true)||!$coordinatesValid) {
-      flash('error','Plotësoni saktë të gjitha fushat.');
-    } else if ($id) {
-      $check=db()->prepare("SELECT id FROM properties WHERE id=?".($isAdmin?'':" AND user_id=?"));
-      $check->execute($isAdmin?[$id]:[$id,$user['id']]);
-      if ($check->fetch()) {
-        $s=db()->prepare("UPDATE properties SET category_id=?,title=?,description=?,city=?,address=?,area_m2=?,price=?,latitude=?,longitude=?,listing_type=?,status=?,offer_label=? WHERE id=?"); $s->execute([$category,$title,$description,$city,$address,$area,$price,$latitude,$longitude,$type,$status,$offerLabel,$id]);
-        $imageError=storeUploadedPropertyImages($id);
-        flash($imageError?'error':'success',$imageError??'Prona u përditësua.');
-      }
+    flash('error','Për të dërguar ofertë për blerje duhet të kyçeni me llogari blerësi.');
+    redirect('/login.php?return='.rawurlencode('/property.php?id='.$id));
+  } else {
+    $name = $user['name'] ?? trim($_POST['name'] ?? '');
+    $email = $user['email'] ?? trim($_POST['email'] ?? '');
+    $phone = trim($_POST['phone'] ?? '');
+    $message = trim($_POST['message'] ?? '');
+    $offerPrice = $isSale ? filter_var($_POST['offer_price'] ?? null,FILTER_VALIDATE_FLOAT) : null;
+    if (!$name || !filter_var($email,FILTER_VALIDATE_EMAIL) || !$phone || !$message || ($isSale && ($offerPrice === false || $offerPrice <= 0))) {
+      flash('error',$isSale ? 'Vendosni ofertë të vlefshme, telefon dhe mesazh.' : 'Plotësoni telefonin dhe mesazhin.');
+    } elseif ($user && (int)$user['id'] === (int)$property['user_id']) {
+      flash('error','Nuk mund të dërgoni kërkesë për pronën tuaj.');
     } else {
-      $s=db()->prepare("INSERT INTO properties(user_id,category_id,title,description,city,address,area_m2,price,latitude,longitude,listing_type,status,offer_label) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)");
-      $s->execute([$user['id'],$category,$title,$description,$city,$address,$area,$price,$latitude,$longitude,$type,$status,$offerLabel]); $propertyId=(int)db()->lastInsertId();
-      $imageError=storeUploadedPropertyImages($propertyId);
-      flash($imageError?'error':'success',$imageError??'Prona u shtua.');
+      if ($isSale) {
+        $offerId = (int)($_POST['offer_id'] ?? 0);
+        $pending = db()->prepare("SELECT id FROM inquiries WHERE id=? AND property_id=? AND buyer_id=? AND inquiry_type='purchase' AND status='Pending'");
+        if ($offerId > 0) {
+          $pending->execute([$offerId,$id,$user['id']]);
+          $pendingId = $pending->fetchColumn();
+        } else {
+          $pending = db()->prepare("SELECT id FROM inquiries WHERE property_id=? AND buyer_id=? AND inquiry_type='purchase' AND status='Pending' ORDER BY id DESC LIMIT 1");
+          $pending->execute([$id,$user['id']]);
+          $pendingId = $pending->fetchColumn();
+        }
+        if ($offerId > 0 && !$pendingId) {
+          flash('error','Oferta nuk është më në pritje dhe nuk mund të ndryshohet.');
+          redirect('/property.php?id='.$id);
+        } elseif ($pendingId) {
+          $update=db()->prepare("UPDATE inquiries SET offer_price=?,phone=?,message=? WHERE id=? AND buyer_id=? AND status='Pending'");
+          $update->execute([$offerPrice,$phone,$message,$pendingId,$user['id']]);
+          flash('success','Oferta juaj u përditësua dhe shitësi mund ta shqyrtojë.');
+        } else {
+          $in=db()->prepare("INSERT INTO inquiries(property_id,buyer_id,inquiry_type,offer_price,name,email,phone,message,status) VALUES(?,?,'purchase',?,?,?,?,?,'Pending')");
+          $in->execute([$id,$user['id'],$offerPrice,$name,$email,$phone,$message]);
+          flash('success','Oferta juaj iu dërgua shitësit. Mund ta përcillni statusin te ofertat e mia.');
+        }
+      } else {
+        $in=db()->prepare("INSERT INTO inquiries(property_id,buyer_id,inquiry_type,name,email,phone,message,status) VALUES(?,?,'contact',?,?,?,?,'New')");
+        $in->execute([$id,$user['id'] ?? null,$name,$email,$phone,$message]);
+        flash('success','Kërkesa u dërgua me sukses.');
+      }
     }
   }
-  redirect('/properties.php');
+  redirect('/property.php?id='.$id);
 }
-$edit=null;
-if (isset($_GET['edit'])) {
-  $id=(int)$_GET['edit']; $q=db()->prepare("SELECT * FROM properties WHERE id=?".($isAdmin?'':" AND user_id=?")); $q->execute($isAdmin?[$id]:[$id,$user['id']]); $edit=$q->fetch();
-}
-$sql="SELECT p.*,c.name category_name,u.name agent_name FROM properties p JOIN categories c ON c.id=p.category_id JOIN users u ON u.id=p.user_id";
-$params=[]; if(!$isAdmin){$sql.=" WHERE p.user_id=?";$params[]=$user['id'];}$sql.=" ORDER BY p.created_at DESC";
-$q=db()->prepare($sql);$q->execute($params);$properties=$q->fetchAll();
-$categories=db()->query("SELECT * FROM categories ORDER BY name")->fetchAll();
-$pageTitle='Prona';require __DIR__.'/includes/header.php';
+$images=db()->prepare("SELECT * FROM property_images WHERE property_id=?"); $images->execute([$id]); $images=$images->fetchAll();
+$pageTitle=$property['title']; require __DIR__.'/includes/header.php';
 ?>
-<div class="d-flex justify-content-between mb-3"><h2>Prona</h2><a class="btn btn-primary" href="/properties.php">Shto pronë</a></div>
-<div class="card mb-4"><div class="card-header"><?= $edit?'Redaktimi i pronës':'Shtimi i pronës së re' ?></div><div class="card-body">
-<form method="post" enctype="multipart/form-data" class="row g-3">
-<input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?= $edit['id']??'' ?>">
-<div class="col-md-6"><label class="form-label">Titulli</label><input class="form-control" name="title" required value="<?= e($edit['title']??'') ?>"></div>
-<div class="col-md-3"><label class="form-label">Kategoria</label><select class="form-select" name="category_id" required><option value="">Zgjidh</option><?php foreach($categories as$c):?><option value="<?=$c['id']?>" <?=($edit&&$edit['category_id']==$c['id'])?'selected':''?>><?=e($c['name'])?></option><?php endforeach;?></select></div>
-<div class="col-md-3"><label class="form-label">Lloji</label><select class="form-select" name="listing_type"><option <?=($edit['listing_type']??'')==='Sale'?'selected':''?>>Sale</option><option <?=($edit['listing_type']??'')==='Rent'?'selected':''?>>Rent</option></select></div>
-<div class="col-md-4"><label class="form-label">Qyteti</label><input class="form-control" name="city" required value="<?=e($edit['city']??'')?>"></div>
-<div class="col-md-5"><label class="form-label">Adresa</label><input class="form-control" name="address" required value="<?=e($edit['address']??'')?>"></div>
-<div class="col-md-1"><label class="form-label">m²</label><input class="form-control" name="area_m2" type="number" step=".01" required value="<?=$edit['area_m2']??''?>"></div>
-<div class="col-md-2"><label class="form-label">Çmimi</label><input class="form-control" name="price" type="number" step=".01" required value="<?=$edit['price']??''?>"></div>
-<div class="col-12"><label class="form-label">Përshkrimi</label><textarea class="form-control" name="description" required><?=e($edit['description']??'')?></textarea></div>
-<div class="col-md-6"><label class="form-label" for="property-latitude">Gjerësia gjeografike</label><input class="form-control" id="property-latitude" name="latitude" type="number" min="-90" max="90" step="any" required value="<?=e((string)($edit['latitude']??''))?>"></div>
-<div class="col-md-6"><label class="form-label" for="property-longitude">Gjatësia gjeografike</label><input class="form-control" id="property-longitude" name="longitude" type="number" min="-180" max="180" step="any" required value="<?=e((string)($edit['longitude']??''))?>"></div>
-<div class="col-12"><p class="form-hint mb-2" id="location-map-hint">Klikoni hartën për lokacionin e saktë; mund ta zhvendosni shënuesin duke e tërhequr.</p><div id="property-location-map" class="property-map property-map--picker" aria-label="Zgjidh lokacionin e pronës në hartë"></div></div>
-<div class="col-md-4"><label class="form-label">Statusi</label><select class="form-select" name="status"><option value="active" <?=($edit['status']??'active')==='active'?'selected':''?>>Active</option><option value="inactive" <?=($edit['status']??'')==='inactive'?'selected':''?>>Inactive</option></select></div>
-<div class="col-md-4"><label class="form-label">Etiketa e ofertës</label><select class="form-select" name="offer_label"><option value="none" <?=($edit['offer_label']??'none')==='none'?'selected':''?>>Pa etiketë</option><option value="new" <?=($edit['offer_label']??'')==='new'?'selected':''?>>E re</option><option value="discount" <?=($edit['offer_label']??'')==='discount'?'selected':''?>>Zbritje</option><option value="reserved" <?=($edit['offer_label']??'')==='reserved'?'selected':''?>>E rezervuar</option><option value="sold" <?=($edit['offer_label']??'')==='sold'?'selected':''?>>E shitur</option></select><small class="form-text">Pronat e rezervuara ose të shitura nuk pranojnë kërkesa të reja.</small></div>
-<div class="col-md-8"><label class="form-label">Fotografitë (JPG, PNG, WEBP — max 5MB)</label><input class="form-control" type="file" name="images[]" multiple accept=".jpg,.jpeg,.png,.webp"></div>
-<div class="col-12"><button class="btn btn-success">Ruaj</button></div>
-</form>
-<?php if($edit): ?>
-<hr><h6>Fotografitë ekzistuese</h6><div class="d-flex gap-2 flex-wrap">
-<?php $imgs=db()->prepare("SELECT * FROM property_images WHERE property_id=?");$imgs->execute([$edit['id']]);foreach($imgs->fetchAll() as$img): ?>
-<div class="border p-2 text-center"><img src="/uploads/<?=e($img['image_path'])?>" style="width:120px;height:90px;object-fit:cover" alt=""><form method="post" class="mt-2"><input type="hidden" name="action" value="delete_image"><input type="hidden" name="image_id" value="<?=$img['id']?>"><input type="hidden" name="property_id" value="<?=$edit['id']?>"><button class="btn btn-sm btn-outline-danger">Fshi</button></form></div>
-<?php endforeach;?>
+<a href="/index.php" class="btn btn-link px-0">&larr; Kthehu te ofertat</a>
+<div class="row g-4">
+  <div class="col-lg-8">
+    <?php if ($images): ?><div id="propertyCarousel" class="carousel slide" data-bs-ride="carousel"><div class="carousel-inner"><?php foreach ($images as $i=>$img): ?><div class="carousel-item <?= $i===0?'active':'' ?>"><img src="/uploads/<?= e($img['image_path']) ?>" class="d-block w-100" style="height:420px;object-fit:cover" alt="<?= e($property['title']) ?>"></div><?php endforeach; ?></div><button class="carousel-control-prev" type="button" data-bs-target="#propertyCarousel" data-bs-slide="prev"><span class="carousel-control-prev-icon"></span></button><button class="carousel-control-next" type="button" data-bs-target="#propertyCarousel" data-bs-slide="next"><span class="carousel-control-next-icon"></span></button></div>
+    <?php else: ?><div class="bg-secondary text-white d-flex align-items-center justify-content-center" style="height:420px">Pa foto</div><?php endif; ?>
+  </div>
+  <div class="col-lg-4">
+    <div class="card"><div class="card-body">
+      <span class="badge text-bg-primary"><?= e($property['listing_type']) ?></span>
+      <?php if($property['offer_label']!=='none'):?><span class="badge <?=e(offerLabelClass($property['offer_label']))?>"><?=e(offerLabelText($property['offer_label']))?></span><?php endif;?>
+      <h2 class="mt-2"><?= e($property['title']) ?></h2>
+      <h4>€ <?= number_format((float)$property['price'],2) ?></h4>
+      <p class="mb-1"><strong>Qyteti:</strong> <?= e($property['city']) ?></p>
+      <p class="mb-1"><strong>Adresa:</strong> <?= e($property['address']) ?></p>
+      <p class="mb-1"><strong>Sipërfaqja:</strong> <?= e((string)$property['area_m2']) ?> m²</p>
+      <p><strong>Kategoria:</strong> <?= e($property['category_name']) ?></p>
+      <hr><p><?= nl2br(e($property['description'])) ?></p>
+    </div></div>
+  </div>
 </div>
-<?php endif;?>
+<section class="map-section mt-4">
+  <div class="mb-3"><span class="section-kicker">Lokacioni</span><h2 class="h4 mb-0"><?= e($property['city']) ?></h2></div>
+  <?php if ($property['latitude'] !== null && $property['longitude'] !== null): ?>
+    <div id="property-detail-map" class="property-map property-map--detail"></div>
+    <script type="application/json" id="property-detail-map-data"><?= json_encode([
+      'title' => $property['title'],
+      'city' => $property['city'],
+      'address' => $property['address'],
+      'latitude' => (float)$property['latitude'],
+      'longitude' => (float)$property['longitude'],
+    ], JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT) ?></script>
+  <?php else: ?>
+    <div class="alert alert-info mb-0">Shitësi nuk e ka shtuar lokacionin e saktë në hartë.</div>
+  <?php endif; ?>
+</section>
+<div class="card mt-4"><div class="card-header"><strong><?= $isSale ? ($existingOffer ? 'Përditëso ofertën për blerje' : 'Dërgo ofertë për blerje') : 'Dërgo kërkesë për këtë pronë' ?></strong></div><div class="card-body">
+<?php if($notAvailable): ?>
+  <div class="alert alert-warning mb-0"><?= $property['offer_label']==='sold'?'Kjo pronë është shitur.':'Kjo pronë është e rezervuar për momentin.' ?></div>
+<?php elseif ($isSale && $user && $user['role'] !== 'buyer'): ?>
+  <p>Vetëm përdoruesit me llogari blerësi mund të dërgojnë ofertë për këtë pronë.</p>
+<?php elseif ($isSale && !$user): ?>
+  <p>Për të dërguar ofertë, kyçuni me llogari blerësi. Shitësi do ta shqyrtojë kërkesën dhe mund ta pranojë ose refuzojë.</p>
+  <a class="btn btn-primary" href="/login.php?return=<?= rawurlencode('/property.php?id='.$id) ?>">Kyçu për të dërguar ofertë</a>
+  <a class="btn btn-outline-primary" href="/register.php?return=<?= rawurlencode('/property.php?id='.$id) ?>">Regjistrohu si blerës</a>
+<?php else: ?>
+<form method="post" class="row g-3">
+  <?php if ($existingOffer): ?><input type="hidden" name="offer_id" value="<?= (int)$existingOffer['id'] ?>"><?php endif; ?>
+  <?php if (!$user): ?>
+  <div class="col-md-4"><label class="form-label">Emri</label><input class="form-control" name="name" required></div>
+  <div class="col-md-4"><label class="form-label">Email</label><input class="form-control" type="email" name="email" required></div>
+  <?php else: ?>
+  <div class="col-md-6"><label class="form-label">Emri</label><input class="form-control" value="<?= e($user['name']) ?>" readonly></div>
+  <div class="col-md-6"><label class="form-label">Email</label><input class="form-control" value="<?= e($user['email']) ?>" readonly></div>
+  <?php endif; ?>
+  <div class="col-md-4"><label class="form-label">Telefoni</label><input class="form-control" name="phone" required value="<?= e($existingOffer['phone'] ?? '') ?>"></div>
+  <?php if ($isSale): ?>
+  <div class="col-md-4"><label class="form-label">Oferta juaj (€)</label><input class="form-control" name="offer_price" type="number" min="1" step="0.01" value="<?= e((string)($existingOffer['offer_price'] ?? $property['price'])) ?>" required></div>
+  <?php endif; ?>
+  <div class="col-12"><label class="form-label"><?= $isSale ? 'Mesazhi për shitësin' : 'Mesazhi' ?></label><textarea class="form-control" name="message" rows="4" required placeholder="<?= $isSale ? 'Shkruani një mesazh për ofertën tuaj' : '' ?>"><?= e($existingOffer['message'] ?? '') ?></textarea></div>
+  <div class="col-12"><button class="btn btn-primary"><?= $isSale ? ($existingOffer ? 'Përditëso ofertën' : 'Dërgo ofertën e blerjes') : 'Dërgo kërkesën' ?></button></div>
+</form>
+<?php endif; ?>
 </div></div>
-<div class="table-responsive"><table class="table table-striped align-middle"><thead><tr><th>Titulli</th><th>Lokacioni</th><th>Çmimi</th><th>Etiketa</th><th>Statusi</th><th>Veprime</th></tr></thead><tbody>
-<?php foreach($properties as$p):?><tr><td><?=e($p['title'])?><br><small><?=e($p['category_name'])?></small></td><td><?=e($p['city'])?><br><small class="<?= $p['latitude']!==null&&$p['longitude']!==null?'text-success':'text-danger' ?>"><?= $p['latitude']!==null&&$p['longitude']!==null?'Pika në hartë është caktuar':'Mungon pika në hartë' ?></small></td><td>€ <?=number_format((float)$p['price'],2)?></td><td><?php if($p['offer_label']!=='none'):?><span class="badge <?=e(offerLabelClass($p['offer_label']))?>"><?=e(offerLabelText($p['offer_label']))?></span><?php else:?>—<?php endif;?></td><td><span class="badge <?= $p['status']==='active'?'text-bg-success':'text-bg-secondary'?>"><?=e($p['status'])?></span></td><td><a class="btn btn-sm btn-outline-primary" href="?edit=<?=$p['id']?>">Edito</a><form method="post" class="d-inline" onsubmit="return confirm('Fshi pronën?')"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?=$p['id']?>"><button class="btn btn-sm btn-outline-danger">Fshi</button></form></td></tr><?php endforeach;?>
-</tbody></table></div>
 <?php require __DIR__.'/includes/footer.php'; ?>
