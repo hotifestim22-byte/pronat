@@ -76,7 +76,7 @@ $pageTitle=$property['title']; require __DIR__.'/includes/header.php';
 <a href="/index.php" class="btn btn-link px-0">&larr; Kthehu te ofertat</a>
 <div class="row g-4">
   <div class="col-lg-8">
-    <?php if ($images): ?><div id="propertyCarousel" class="carousel slide" data-bs-ride="carousel"><div class="carousel-inner"><?php foreach ($images as $i=>$img): ?><div class="carousel-item <?= $i===0?'active':'' ?>"><img src="/uploads/<?= e($img['image_path']) ?>" class="d-block w-100" style="height:420px;object-fit:cover" alt="<?= e($property['title']) ?>"></div><?php endforeach; ?></div><button class="carousel-control-prev" type="button" data-bs-target="#propertyCarousel" data-bs-slide="prev"><span class="carousel-control-prev-icon"></span></button><button class="carousel-control-next" type="button" data-bs-target="#propertyCarousel" data-bs-slide="next"><span class="carousel-control-next-icon"></span></button></div>
+    <?php if ($images): ?><div class="property-gallery <?= count($images)===1?'property-gallery--single':'' ?>"><?php foreach ($images as $img): ?><img src="/uploads/<?= e($img['image_path']) ?>" class="property-gallery-image" alt="<?= e($property['title']) ?>" loading="lazy"><?php endforeach; ?></div>
     <?php else: ?><div class="bg-secondary text-white d-flex align-items-center justify-content-center" style="height:420px">Pa foto</div><?php endif; ?>
   </div>
   <div class="col-lg-4">
