@@ -7,7 +7,7 @@
   <title><?= e($pageTitle ?? 'RealEstate') ?></title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link href="/assets/css/style.css?v=4" rel="stylesheet">
+  <link href="/assets/css/style.css?v=5" rel="stylesheet">
 </head>
 <body>
 <nav class="navbar navbar-expand-lg site-nav">
