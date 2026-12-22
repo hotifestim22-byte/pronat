@@ -2,6 +2,46 @@
 require_once __DIR__.'/includes/bootstrap.php';
 $user=requireRole(['admin','agent']); $isAdmin=$user['role']==='admin';
 
+function storeUploadedPropertyImages(int $propertyId): ?string
+{
+  $files=$_FILES['images']??null;
+  if (!is_array($files)||!isset($files['name'],$files['tmp_name'],$files['error'],$files['size'])||!is_array($files['name'])) return null;
+  if (!array_filter($files['error'],static fn($error):bool=>$error!==UPLOAD_ERR_NO_FILE)) return null;
+
+  $uploadDir=__DIR__.'/uploads';
+  if ((!is_dir($uploadDir)&&!mkdir($uploadDir,0755,true)&&!is_dir($uploadDir))||!is_writable($uploadDir)) {
+    return 'Dosja për fotografi nuk mund të krijohet ose nuk lejon shkrimin.';
+  }
+
+  $errors=[];
+  foreach ($files['name'] as $i=>$original) {
+    $error=$files['error'][$i]??UPLOAD_ERR_NO_FILE;
+    if ($error===UPLOAD_ERR_NO_FILE) continue;
+    if ($error!==UPLOAD_ERR_OK) {
+      $errors[]=(string)$original.': ngarkimi dështoi.';
+      continue;
+    }
+
+    $tmp=$files['tmp_name'][$i]??'';
+    $ext=strtolower(pathinfo((string)$original,PATHINFO_EXTENSION));
+    if (!is_uploaded_file($tmp)||!in_array($ext,['jpg','jpeg','png','webp'],true)||(int)$files['size'][$i]>5*1024*1024) {
+      $errors[]=(string)$original.': lejohet vetëm JPG, PNG ose WEBP deri në 5MB.';
+      continue;
+    }
+
+    $name=bin2hex(random_bytes(16)).'.'.$ext;
+    if (!move_uploaded_file($tmp,$uploadDir.'/'.$name)) {
+      $errors[]=(string)$original.': nuk mund të ruhet në server.';
+      continue;
+    }
+
+    $image=db()->prepare("INSERT INTO property_images(property_id,image_path) VALUES(?,?)");
+    $image->execute([$propertyId,$name]);
+  }
+
+  return $errors ? 'Prona u ruajt, por disa fotografi nuk u ngarkuan: '.implode(' ',$errors) : null;
+}
+
 if ($_SERVER['REQUEST_METHOD']==='POST') {
   $action=$_POST['action']??'';
   if ($action==='delete_image') {
@@ -36,31 +76,14 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
       $check->execute($isAdmin?[$id]:[$id,$user['id']]);
       if ($check->fetch()) {
         $s=db()->prepare("UPDATE properties SET category_id=?,title=?,description=?,city=?,address=?,area_m2=?,price=?,latitude=?,longitude=?,listing_type=?,status=?,offer_label=? WHERE id=?"); $s->execute([$category,$title,$description,$city,$address,$area,$price,$latitude,$longitude,$type,$status,$offerLabel,$id]);
-        if (!empty($_FILES['images']['name'][0])) {
-          foreach ($_FILES['images']['tmp_name'] as $i=>$tmp) {
-            $ext=strtolower(pathinfo($_FILES['images']['name'][$i],PATHINFO_EXTENSION));
-            if (is_uploaded_file($tmp)&&in_array($ext,['jpg','jpeg','png','webp'],true)&&$_FILES['images']['size'][$i]<=5*1024*1024) {
-              $name=uniqid('property_',true).'.'.$ext;
-              if (move_uploaded_file($tmp,__DIR__.'/uploads/'.$name)) {$im=db()->prepare("INSERT INTO property_images(property_id,image_path) VALUES(?,?)");$im->execute([$id,$name]);}
-            }
-          }
-        }
-        flash('success','Prona u përditësua.');
+        $imageError=storeUploadedPropertyImages($id);
+        flash($imageError?'error':'success',$imageError??'Prona u përditësua.');
       }
     } else {
       $s=db()->prepare("INSERT INTO properties(user_id,category_id,title,description,city,address,area_m2,price,latitude,longitude,listing_type,status,offer_label) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)");
       $s->execute([$user['id'],$category,$title,$description,$city,$address,$area,$price,$latitude,$longitude,$type,$status,$offerLabel]); $propertyId=(int)db()->lastInsertId();
-      if (!empty($_FILES['images']['name'][0])) {
-        $allowed=['jpg','jpeg','png','webp'];
-        foreach ($_FILES['images']['tmp_name'] as $i=>$tmp) {
-          $original=$_FILES['images']['name'][$i]; $ext=strtolower(pathinfo($original,PATHINFO_EXTENSION));
-          if (is_uploaded_file($tmp)&&in_array($ext,$allowed,true)&&$_FILES['images']['size'][$i]<=5*1024*1024) {
-            $name=uniqid('property_',true).'.'.$ext;
-            if (move_uploaded_file($tmp,__DIR__.'/uploads/'.$name)) { $im=db()->prepare("INSERT INTO property_images(property_id,image_path) VALUES(?,?)"); $im->execute([$propertyId,$name]); }
-          }
-        }
-      }
-      flash('success','Prona u shtua.');
+      $imageError=storeUploadedPropertyImages($propertyId);
+      flash($imageError?'error':'success',$imageError??'Prona u shtua.');
     }
   }
   redirect('/properties.php');
