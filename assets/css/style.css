@@ -263,6 +263,10 @@ h2 { margin-bottom: 1.25rem; }
 .property-image { width: 100%; height: 235px; object-fit: cover; }
 .property-card .card-body { padding: 1.25rem; }
 .property-card .card-title { min-height: 3.2rem; }
+.property-gallery { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.property-gallery-image { width: 100%; height: 230px; border-radius: 14px; object-fit: cover; background: #edf2ed; }
+.property-gallery--single { grid-template-columns: 1fr; }
+.property-gallery--single .property-gallery-image { height: 420px; }
 
 .form-control, .form-select {
   min-height: 45px;
@@ -350,6 +354,8 @@ footer { background: #edf2ed; color: var(--ink-soft) !important; }
   .featured-property { display: grid; grid-template-columns: 1fr; }
   .contact-info-panel { min-height: auto; }
   .property-image { height: 205px; }
+  .property-gallery { grid-template-columns: 1fr; }
+  .property-gallery-image, .property-gallery--single .property-gallery-image { height: 250px; }
   .property-map, .property-map--detail { min-height: 290px; }
   .property-map--picker { min-height: 330px; }
   .table-responsive { border-radius: 14px; }
