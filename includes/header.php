@@ -26,8 +26,7 @@
           <?php endif; ?>
           <li class="nav-item"><a class="nav-link" href="/logout.php">Dalje (<?= e($user['name']) ?>)</a></li>
         <?php else: ?>
-          <li class="nav-item"><a class="nav-link" href="/register.php">Regjistrohu</a></li>
-          <li class="nav-item"><a class="nav-link" href="/login.php">Hyrje</a></li>
+          <li class="nav-item"><a class="nav-link" href="/login.php">Kyçu</a></li>
         <?php endif; ?>
       </ul>
     </div>
