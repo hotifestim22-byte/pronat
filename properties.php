@@ -2,44 +2,51 @@
 require_once __DIR__.'/includes/bootstrap.php';
 $user=requireRole(['admin','agent']); $isAdmin=$user['role']==='admin';
 
-function storeUploadedPropertyImages(int $propertyId): ?string
+function savePropertyImages(int $propertyId): bool
 {
-  $files=$_FILES['images']??null;
-  if (!is_array($files)||!isset($files['name'],$files['tmp_name'],$files['error'],$files['size'])||!is_array($files['name'])) return null;
-  if (!array_filter($files['error'],static fn($error):bool=>$error!==UPLOAD_ERR_NO_FILE)) return null;
+  if (empty($_FILES['images']['name'][0])) return true;
 
-  $uploadDir=__DIR__.'/uploads';
-  if ((!is_dir($uploadDir)&&!mkdir($uploadDir,0755,true)&&!is_dir($uploadDir))||!is_writable($uploadDir)) {
-    return 'Dosja për fotografi nuk mund të krijohet ose nuk lejon shkrimin.';
+  $uploadDirectory=__DIR__.'/uploads';
+  if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory,0755,true) && !is_dir($uploadDirectory)) return false;
+
+  $existingImages=db()->prepare("SELECT id,image_path FROM property_images WHERE property_id=?");
+  $existingImages->execute([$propertyId]);
+  $removeMissing=db()->prepare("DELETE FROM property_images WHERE id=?");
+  foreach ($existingImages->fetchAll() as $existingImage) {
+    if (!is_file($uploadDirectory.'/'.$existingImage['image_path'])) {
+      $removeMissing->execute([$existingImage['id']]);
+    }
   }
 
-  $errors=[];
-  foreach ($files['name'] as $i=>$original) {
-    $error=$files['error'][$i]??UPLOAD_ERR_NO_FILE;
-    if ($error===UPLOAD_ERR_NO_FILE) continue;
-    if ($error!==UPLOAD_ERR_OK) {
-      $errors[]=(string)$original.': ngarkimi dështoi.';
+  $allowedTypes=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
+  $allSaved=true;
+
+  foreach ($_FILES['images']['tmp_name'] as $i=>$temporaryPath) {
+    if ($_FILES['images']['error'][$i]!==UPLOAD_ERR_OK ||
+        $_FILES['images']['size'][$i]>5*1024*1024 ||
+        !is_uploaded_file($temporaryPath)) {
+      $allSaved=false;
       continue;
     }
 
-    $tmp=$files['tmp_name'][$i]??'';
-    $ext=strtolower(pathinfo((string)$original,PATHINFO_EXTENSION));
-    if (!is_uploaded_file($tmp)||!in_array($ext,['jpg','jpeg','png','webp'],true)||(int)$files['size'][$i]>5*1024*1024) {
-      $errors[]=(string)$original.': lejohet vetëm JPG, PNG ose WEBP deri në 5MB.';
+    $imageInfo=@getimagesize($temporaryPath);
+    $mimeType=$imageInfo['mime']??'';
+    if (!isset($allowedTypes[$mimeType])) {
+      $allSaved=false;
       continue;
     }
 
-    $name=bin2hex(random_bytes(16)).'.'.$ext;
-    if (!move_uploaded_file($tmp,$uploadDir.'/'.$name)) {
-      $errors[]=(string)$original.': nuk mund të ruhet në server.';
+    $filename=bin2hex(random_bytes(16)).'.'.$allowedTypes[$mimeType];
+    if (!move_uploaded_file($temporaryPath,$uploadDirectory.'/'.$filename)) {
+      $allSaved=false;
       continue;
     }
 
     $image=db()->prepare("INSERT INTO property_images(property_id,image_path) VALUES(?,?)");
-    $image->execute([$propertyId,$name]);
+    $image->execute([$propertyId,$filename]);
   }
 
-  return $errors ? 'Prona u ruajt, por disa fotografi nuk u ngarkuan: '.implode(' ',$errors) : null;
+  return $allSaved;
 }
 
 if ($_SERVER['REQUEST_METHOD']==='POST') {
@@ -76,14 +83,14 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
       $check->execute($isAdmin?[$id]:[$id,$user['id']]);
       if ($check->fetch()) {
         $s=db()->prepare("UPDATE properties SET category_id=?,title=?,description=?,city=?,address=?,area_m2=?,price=?,latitude=?,longitude=?,listing_type=?,status=?,offer_label=? WHERE id=?"); $s->execute([$category,$title,$description,$city,$address,$area,$price,$latitude,$longitude,$type,$status,$offerLabel,$id]);
-        $imageError=storeUploadedPropertyImages($id);
-        flash($imageError?'error':'success',$imageError??'Prona u përditësua.');
+        $imagesSaved=savePropertyImages($id);
+        flash($imagesSaved?'success':'error',$imagesSaved?'Prona u përditësua.':'Prona u përditësua, por disa foto nuk u ruajtën. Kontrolloni formatin, madhësinë deri 5MB dhe lejet e dosjes uploads.');
       }
     } else {
       $s=db()->prepare("INSERT INTO properties(user_id,category_id,title,description,city,address,area_m2,price,latitude,longitude,listing_type,status,offer_label) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)");
       $s->execute([$user['id'],$category,$title,$description,$city,$address,$area,$price,$latitude,$longitude,$type,$status,$offerLabel]); $propertyId=(int)db()->lastInsertId();
-      $imageError=storeUploadedPropertyImages($propertyId);
-      flash($imageError?'error':'success',$imageError??'Prona u shtua.');
+      $imagesSaved=savePropertyImages($propertyId);
+      flash($imagesSaved?'success':'error',$imagesSaved?'Prona u shtua.':'Prona u shtua, por disa foto nuk u ruajtën. Kontrolloni formatin, madhësinë deri 5MB dhe lejet e dosjes uploads.');
     }
   }
   redirect('/properties.php');
