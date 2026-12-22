@@ -22,6 +22,6 @@ $pageTitle='Hyrje'; require __DIR__.'/includes/header.php';
   <div class="mb-3"><label class="form-label">Fjalëkalimi</label><input class="form-control" type="password" name="password" required></div>
   <button class="btn btn-primary w-100">Hyr</button>
 </form>
-<p class="text-center mt-3 mb-0">Nuk ke llogari? <a href="/register.php">Regjistrohu</a></p>
+<p class="text-center mt-3 mb-0">Nuk kam llogari? <a href="/register.php<?= $return ? '?return='.rawurlencode($return) : '' ?>">Regjistrohu</a></p>
 </div></div></div></div>
 <?php require __DIR__.'/includes/footer.php'; ?>
