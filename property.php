@@ -2,7 +2,9 @@
 require_once __DIR__ . '/includes/bootstrap.php';
 $id = (int)($_GET['id'] ?? 0);
 $stmt = db()->prepare("SELECT p.*,c.name category_name,u.name agent_name,u.email agent_email,
-  (SELECT image_path FROM property_images WHERE property_id=p.id ORDER BY id LIMIT 1) image
+  (SELECT image_path FROM property_images WHERE property_id=p.id ORDER BY id LIMIT 1) image,
+  (SELECT AVG(rating) FROM property_ratings WHERE property_id=p.id) rating_average,
+  (SELECT COUNT(*) FROM property_ratings WHERE property_id=p.id) rating_count
   FROM properties p JOIN categories c ON c.id=p.category_id JOIN users u ON u.id=p.user_id
   WHERE p.id=? AND p.status='active'");
 $stmt->execute([$id]); $property = $stmt->fetch();
@@ -10,6 +12,17 @@ if (!$property) { http_response_code(404); exit('Prona nuk u gjet.'); }
 $user = currentUser();
 $isSale = $property['listing_type'] === 'Sale';
 $notAvailable = in_array($property['offer_label'], ['reserved','sold'], true);
+$isFavorite = false;
+$userRating = null;
+if ($user) {
+  $favoriteQuery=db()->prepare("SELECT 1 FROM property_favorites WHERE user_id=? AND property_id=?");
+  $favoriteQuery->execute([$user['id'],$id]);
+  $isFavorite=(bool)$favoriteQuery->fetchColumn();
+  $ratingQuery=db()->prepare("SELECT rating FROM property_ratings WHERE user_id=? AND property_id=?");
+  $ratingQuery->execute([$user['id'],$id]);
+  $savedRating=$ratingQuery->fetchColumn();
+  $userRating=$savedRating===false?null:(int)$savedRating;
+}
 $existingOffer = null;
 if ($isSale && $user && $user['role'] === 'buyer') {
   $offerQuery = db()->prepare("SELECT * FROM inquiries WHERE property_id=? AND buyer_id=? AND inquiry_type='purchase' AND status='Pending' ORDER BY id DESC LIMIT 1");
@@ -17,7 +30,47 @@ if ($isSale && $user && $user['role'] === 'buyer') {
   $existingOffer = $offerQuery->fetch() ?: null;
 }
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  if ($notAvailable) {
+  $action=$_POST['action']??'inquiry';
+  if (!isValidCsrfToken($_POST['csrf_token']??null)) {
+    http_response_code(403);
+    exit(localizedText('Kërkesa nuk është e vlefshme. Rifresko faqen dhe provo përsëri.'));
+  } elseif ($action==='favorite') {
+    if (!$user) {
+      http_response_code(403);
+      exit(localizedText('Kyçu për të ruajtur pronën.'));
+    }
+    $favoriteAction=$_POST['favorite_action']??'';
+    if ($favoriteAction==='add') {
+      $save=db()->prepare("INSERT INTO property_favorites(user_id,property_id) VALUES(?,?) ON DUPLICATE KEY UPDATE created_at=CURRENT_TIMESTAMP");
+      $save->execute([$user['id'],$id]);
+      flash('success','Prona u ruajt te të preferuarat.');
+    } elseif ($favoriteAction==='remove') {
+      $remove=db()->prepare("DELETE FROM property_favorites WHERE user_id=? AND property_id=?");
+      $remove->execute([$user['id'],$id]);
+      flash('success','Prona u hoq nga të preferuarat.');
+    } else {
+      http_response_code(400);
+      exit(localizedText('Veprimi nuk është i vlefshëm.'));
+    }
+    redirect('/property.php?id='.$id);
+  } elseif ($action==='rating') {
+    if (!$user || $user['role']!=='buyer') {
+      http_response_code(403);
+      exit(localizedText('Vetëm blerësit e kyçur mund të vlerësojnë pronat.'));
+    }
+    $rating=filter_var($_POST['rating']??null,FILTER_VALIDATE_INT);
+    if ($rating===false || $rating<1 || $rating>5) {
+      flash('error','Zgjidh vlerësim nga 1 deri në 5 yje.');
+    } else {
+      $save=db()->prepare("INSERT INTO property_ratings(user_id,property_id,rating) VALUES(?,?,?) ON DUPLICATE KEY UPDATE rating=VALUES(rating),updated_at=CURRENT_TIMESTAMP");
+      $save->execute([$user['id'],$id,$rating]);
+      flash('success','Vlerësimi u ruajt.');
+    }
+    redirect('/property.php?id='.$id);
+  } elseif ($action!=='inquiry') {
+    http_response_code(400);
+    exit(localizedText('Veprimi nuk është i vlefshëm.'));
+  } elseif ($notAvailable) {
     flash('error',$property['offer_label']==='sold'?'Kjo pronë është shitur dhe nuk pranon më kërkesa.':'Kjo pronë është e rezervuar dhe nuk pranon kërkesa të reja.');
     redirect('/property.php?id='.$id);
   } elseif ($isSale && (!$user || $user['role'] !== 'buyer')) {
@@ -108,6 +161,51 @@ $pageTitle=$property['title']; require __DIR__.'/includes/header.php';
     <div class="alert alert-info mb-0">Shitësi nuk e ka shtuar lokacionin e saktë në hartë.</div>
   <?php endif; ?>
 </section>
+<section class="property-engagement row g-3 mt-2">
+  <div class="col-lg-7">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h5 mb-2"><?=e(localizedText('Vlerësimi mesatar'))?></h2>
+      <div class="mb-3"><?=propertyRatingSummary((float)($property['rating_average']??0),(int)$property['rating_count'])?></div>
+      <?php if($user&&$user['role']==='buyer'):?>
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="<?=e(csrfToken())?>">
+          <input type="hidden" name="action" value="rating">
+          <fieldset class="mb-3">
+            <legend class="form-label fs-6"><?=e(localizedText('Vlerësimi yt'))?></legend>
+            <div class="rating-options">
+              <?php for($ratingValue=1;$ratingValue<=5;$ratingValue++):$ratingLabel=$ratingValue===1?'1 yll':$ratingValue.' yje';?>
+                <label class="rating-option" for="property-rating-<?=$ratingValue?>">
+                  <input class="visually-hidden" type="radio" name="rating" id="property-rating-<?=$ratingValue?>" value="<?=$ratingValue?>" aria-label="<?=e(localizedText($ratingLabel))?>" required <?= $userRating===$ratingValue?'checked':''?>>
+                  <span aria-hidden="true"><?=str_repeat('★',$ratingValue)?></span>
+                </label>
+              <?php endfor;?>
+            </div>
+          </fieldset>
+          <button class="btn btn-primary"><?=e(localizedText($userRating===null?'Vlerëso pronën':'Përditëso vlerësimin'))?></button>
+        </form>
+      <?php elseif(!$user):?>
+        <p><?=e(localizedText('Kyçu për të ruajtur pronën; vetëm blerësit mund ta vlerësojnë.'))?></p>
+        <a class="btn btn-outline-primary" href="/login.php?return=<?=rawurlencode('/property.php?id='.$id)?>"><?=e(localizedText('Kyçu'))?></a>
+      <?php else:?>
+        <p class="mb-0"><?=e(localizedText('Vetëm blerësit e kyçur mund të vlerësojnë pronat.'))?></p>
+      <?php endif;?>
+    </div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100"><div class="card-body d-flex align-items-center justify-content-center">
+      <?php if($user):?>
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="<?=e(csrfToken())?>">
+          <input type="hidden" name="action" value="favorite">
+          <input type="hidden" name="favorite_action" value="<?=$isFavorite?'remove':'add'?>">
+          <button class="btn <?=$isFavorite?'btn-outline-danger':'btn-outline-primary'?>"><?=e(localizedText($isFavorite?'Hiq nga të preferuarat':'Ruaj te të preferuarat'))?></button>
+        </form>
+      <?php elseif(!$user):?>
+        <a class="btn btn-outline-primary" href="/login.php?return=<?=rawurlencode('/property.php?id='.$id)?>"><?=e(localizedText('Kyçu për të ruajtur pronën.'))?></a>
+      <?php endif;?>
+    </div></div>
+  </div>
+</section>
 <div class="card mt-4"><div class="card-header"><strong><?= $isSale ? ($existingOffer ? 'Përditëso ofertën për blerje' : 'Dërgo ofertë për blerje') : 'Dërgo kërkesë për këtë pronë' ?></strong></div><div class="card-body">
 <?php if($notAvailable): ?>
   <div class="alert alert-warning mb-0"><?= $property['offer_label']==='sold'?'Kjo pronë është shitur.':'Kjo pronë është e rezervuar për momentin.' ?></div>
@@ -119,6 +217,8 @@ $pageTitle=$property['title']; require __DIR__.'/includes/header.php';
   <a class="btn btn-outline-primary" href="/register.php?return=<?= rawurlencode('/property.php?id='.$id) ?>">Regjistrohu si blerës</a>
 <?php else: ?>
 <form method="post" class="row g-3">
+  <input type="hidden" name="csrf_token" value="<?=e(csrfToken())?>">
+  <input type="hidden" name="action" value="inquiry">
   <?php if ($existingOffer): ?><input type="hidden" name="offer_id" value="<?= (int)$existingOffer['id'] ?>"><?php endif; ?>
   <?php if (!$user): ?>
   <div class="col-md-4"><label class="form-label">Emri</label><input class="form-control" name="name" required></div>

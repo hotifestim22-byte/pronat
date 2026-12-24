@@ -126,6 +126,7 @@ $pageTitle='Dashboard';require __DIR__.'/includes/header.php';
       <?php if($isBuyer):?>
         <a href="/index.php?type=Sale">Gjej pronë për blerje <span>→</span></a>
         <a href="/index.php?type=Rent">Shiko pronat me qira <span>→</span></a>
+        <a href="/favorites.php">Pronat e preferuara <span>→</span></a>
         <a href="/my_inquiries.php">Ofertat e mia <span>→</span></a>
       <?php else:?>
         <a href="/properties.php">Shto ose ndrysho pronë <span>→</span></a>

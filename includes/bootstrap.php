@@ -15,6 +15,21 @@ function e(string $value): string
     return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 }
 
+function csrfToken(): string
+{
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function isValidCsrfToken(mixed $token): bool
+{
+    return is_string($token)
+        && isset($_SESSION['csrf_token'])
+        && hash_equals($_SESSION['csrf_token'], $token);
+}
+
 function offerLabelText(string $label): string
 {
     return localizedText([
@@ -33,6 +48,20 @@ function offerLabelClass(string $label): string
         'reserved' => 'text-bg-warning',
         'sold' => 'text-bg-secondary',
     ][$label] ?? 'text-bg-secondary';
+}
+
+function propertyRatingSummary(float $average, int $count): string
+{
+    if ($count === 0) {
+        return '<span class="rating-empty">' . e(localizedText('Nuk ka ende vlerësime')) . '</span>';
+    }
+
+    $stars = max(0, min(5, (int)round($average)));
+    $ratingCountLabel = localizedText($count === 1 ? 'vlerësim' : 'vlerësime');
+    return '<span class="rating-summary"><span class="rating-stars" aria-hidden="true">'
+        . str_repeat('★', $stars) . str_repeat('☆', 5 - $stars)
+        . '</span><span class="rating-score">' . number_format($average, 1, '.', ',')
+        . ' / 5 · ' . $count . ' ' . e($ratingCountLabel) . '</span></span>';
 }
 
 function redirect(string $path): never

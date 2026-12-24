@@ -8,7 +8,9 @@ $type = $_GET['type'] ?? 'Sale';
 $min = $_GET['min'] ?? '';
 $max = $_GET['max'] ?? '';
 $sql = "SELECT p.*, c.name AS category_name, u.name AS seller_name,
-        (SELECT image_path FROM property_images pi WHERE pi.property_id=p.id ORDER BY pi.id LIMIT 1) AS image
+        (SELECT image_path FROM property_images pi WHERE pi.property_id=p.id ORDER BY pi.id LIMIT 1) AS image,
+        (SELECT AVG(pr.rating) FROM property_ratings pr WHERE pr.property_id=p.id) AS rating_average,
+        (SELECT COUNT(*) FROM property_ratings pr WHERE pr.property_id=p.id) AS rating_count
         FROM properties p JOIN categories c ON c.id=p.category_id JOIN users u ON u.id=p.user_id
         WHERE p.status='active'";
 $params = [];
@@ -92,6 +94,7 @@ require __DIR__ . '/includes/header.php';
       <div class="featured-info">
         <div><span class="badge text-bg-primary"><?= e($featuredProperty['listing_type']) ?></span><?php if($featuredProperty['offer_label']!=='none'):?> <span class="badge <?=e(offerLabelClass($featuredProperty['offer_label']))?>"><?=e(offerLabelText($featuredProperty['offer_label']))?></span><?php endif;?> <span class="text-muted ms-2"><?= e($featuredProperty['category_name']) ?></span></div>
         <h2><?= e($featuredProperty['title']) ?></h2>
+        <div><?= propertyRatingSummary((float)($featuredProperty['rating_average'] ?? 0), (int)$featuredProperty['rating_count']) ?></div>
         <p><?= e($featuredProperty['city']) ?> · <?= e($featuredProperty['address']) ?></p>
         <div class="featured-bottom">
           <strong>€ <?= number_format((float)$featuredProperty['price'], 2) ?></strong>
@@ -132,6 +135,7 @@ require __DIR__ . '/includes/header.php';
         <p class="text-muted mb-1"><?= e($p['city']) ?> · <?= e($p['category_name']) ?></p>
         <p class="text-muted mb-1"><small>Publikuar nga: <?= e($p['seller_name']) ?></small></p>
         <p class="fw-bold mb-3">€ <?= number_format((float)$p['price'], 2) ?></p>
+        <div class="mb-3"><?= propertyRatingSummary((float)($p['rating_average'] ?? 0), (int)$p['rating_count']) ?></div>
         <a class="btn btn-outline-dark w-100" href="/property.php?id=<?= $p['id'] ?>">Shiko detajet</a>
       </div>
     </div>

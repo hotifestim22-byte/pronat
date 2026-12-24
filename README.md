@@ -26,8 +26,11 @@ Llogaria fillestare: `admin@realestate.com` / `password`.
 - Paneli i shitësit dhe adminit paraqet shitjet e pranuara për 12 muajt e fundit, si numër dhe vlerë oferte.
 - Shitësi vendos lokacionin duke klikuar hartën kur shton ose redakton pronën; prona shfaqet në hartën e portalit dhe faqen e detajeve.
 - Vizitorët mund të dërgojnë pyetje përmes faqes “Kontakt”; administratori i lexon dhe i menaxhon mesazhet te “Mesazhet e kontaktit”.
+- Përdoruesit e kyçur mund t’i ruajnë pronat te të preferuarat; blerësit e kyçur mund t’i vlerësojnë me 1–5 yje dhe ta ndryshojnë vlerësimin më vonë.
 
 Pranimi e shënon blerjen si të përfunduar brenda portalit; pagesat online nuk janë pjesë e projektit.
+
+Për databazat ekzistuese, ekzekutoni një herë `migrations/2026_12_23_favorites_ratings.sql` në databazën e projektit. Instalimet e reja i krijojnë tabelat përmes `schema.sql`.
 
 ## Gjuhët
 - Ndërfaqja mund të shfaqet në shqip, anglisht, gjermanisht ose italisht nga përzgjedhësi i gjuhës në menynë kryesore.
