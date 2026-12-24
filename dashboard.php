@@ -68,6 +68,29 @@ if ($isBuyer) {
 }
 $recentProperties=$recentQuery->fetchAll();
 $recentActivity=$activityQuery->fetchAll();
+$sellerPropertyActivity=[];
+if($isSeller){
+  $propertyActivityQuery=db()->prepare("SELECT activity.property_title,activity.person_name,activity.activity_type,
+      activity.rating,activity.activity_at
+    FROM (
+      SELECT p.title property_title,u.name person_name,'favorite' activity_type,
+        NULL rating,f.created_at activity_at
+      FROM property_favorites f
+      JOIN properties p ON p.id=f.property_id
+      JOIN users u ON u.id=f.user_id
+      WHERE p.user_id=?
+      UNION ALL
+      SELECT p.title property_title,u.name person_name,'rating' activity_type,
+        r.rating,r.updated_at activity_at
+      FROM property_ratings r
+      JOIN properties p ON p.id=r.property_id
+      JOIN users u ON u.id=r.user_id
+      WHERE p.user_id=?
+    ) activity
+    ORDER BY activity.activity_at DESC");
+  $propertyActivityQuery->execute([$user['id'],$user['id']]);
+  $sellerPropertyActivity=$propertyActivityQuery->fetchAll();
+}
 
 $pageTitle='Dashboard';require __DIR__.'/includes/header.php';
 ?>
@@ -101,6 +124,43 @@ $pageTitle='Dashboard';require __DIR__.'/includes/header.php';
     </aside>
   </div>
   <script type="application/json" id="sales-chart-data"><?=json_encode(['labels'=>$chartLabels,'sales'=>$chartSales,'values'=>$chartValues],JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?></script>
+</section>
+<?php endif;?>
+<?php if($isSeller):?>
+<section class="dashboard-panel mb-4">
+  <div class="panel-heading">
+    <div><span class="section-kicker"><?=e(localizedText('Interesimi për pronat e tua'))?></span><h2><?=e(localizedText('Vlerësimet dhe të preferuarat'))?></h2></div>
+  </div>
+  <?php if($sellerPropertyActivity):?>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead><tr>
+          <th><?=e(localizedText('Personi'))?></th>
+          <th><?=e(localizedText('Titulli i pronës'))?></th>
+          <th><?=e(localizedText('Aktiviteti'))?></th>
+          <th><?=e(localizedText('Koha'))?></th>
+        </tr></thead>
+        <tbody>
+          <?php foreach($sellerPropertyActivity as $item):?>
+            <tr>
+              <td><?=e($item['person_name'])?></td>
+              <td><?=e($item['property_title'])?></td>
+              <td>
+                <?php if($item['activity_type']==='favorite'):?>
+                  <?=e(localizedText('E ruajti te të preferuarat'))?>
+                <?php else:?>
+                  <?=e(localizedText('E vlerësoi'))?> · <?=str_repeat('★',(int)$item['rating'])?> <?= (int)$item['rating'] ?>/5
+                <?php endif;?>
+              </td>
+              <td><?=e(substr($item['activity_at'],0,16))?></td>
+            </tr>
+          <?php endforeach;?>
+        </tbody>
+      </table>
+    </div>
+  <?php else:?>
+    <p class="empty-state mb-0"><?=e(localizedText('Ende nuk ka vlerësime ose ruajtje për pronat e tua.'))?></p>
+  <?php endif;?>
 </section>
 <?php endif;?>
 <div class="dashboard-grid">
