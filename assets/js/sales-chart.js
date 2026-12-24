@@ -1,10 +1,19 @@
 (function () {
+  const i18n = window.pronatI18n || {
+    chartUnavailable: 'Grafiku nuk u ngarkua. Kontrolloni lidhjen me internetin.',
+    chartDataError: 'Të dhënat e grafikut nuk mund të lexohen.',
+    acceptedSales: 'Shitje të pranuara',
+    offerValue: 'Vlera e ofertave (€)',
+    salesCount: 'Numri i shitjeve',
+    value: 'Vlera (€)',
+    locale: 'sq-AL'
+  };
   const canvas = document.getElementById('sales-chart');
   const dataElement = document.getElementById('sales-chart-data');
   if (!canvas || !dataElement) return;
 
   if (typeof Chart === 'undefined') {
-    canvas.parentElement.textContent = 'Grafiku nuk u ngarkua. Kontrolloni lidhjen me internetin.';
+    canvas.parentElement.textContent = i18n.chartUnavailable;
     return;
   }
 
@@ -13,7 +22,7 @@
     data = JSON.parse(dataElement.textContent);
   } catch (error) {
     console.error('Sales chart data could not be read.', error);
-    canvas.parentElement.textContent = 'Të dhënat e grafikut nuk mund të lexohen.';
+    canvas.parentElement.textContent = i18n.chartDataError;
     return;
   }
 
@@ -23,7 +32,7 @@
       datasets: [
         {
           type: 'bar',
-          label: 'Shitje të pranuara',
+          label: i18n.acceptedSales,
           data: data.sales,
           yAxisID: 'sales',
           backgroundColor: 'rgba(23, 107, 91, .78)',
@@ -33,7 +42,7 @@
         },
         {
           type: 'line',
-          label: 'Vlera e ofertave (€)',
+          label: i18n.offerValue,
           data: data.values,
           yAxisID: 'value',
           borderColor: '#e58b62',
@@ -60,7 +69,7 @@
             label: function (context) {
               const value = Number(context.raw || 0);
               return context.dataset.yAxisID === 'value'
-                ? `${context.dataset.label}: € ${value.toLocaleString('sq-AL')}`
+                ? `${context.dataset.label}: € ${value.toLocaleString(i18n.locale)}`
                 : `${context.dataset.label}: ${value}`;
             }
           }
@@ -75,7 +84,7 @@
           beginAtZero: true,
           suggestedMax: 1,
           ticks: { precision: 0, color: '#71817a' },
-          title: { display: true, text: 'Numri i shitjeve', color: '#48635d' },
+          title: { display: true, text: i18n.salesCount, color: '#48635d' },
           grid: { color: 'rgba(226, 233, 227, .8)' }
         },
         value: {
@@ -84,10 +93,10 @@
           ticks: {
             color: '#b86541',
             callback: function (value) {
-              return `€ ${Number(value).toLocaleString('sq-AL')}`;
+              return `€ ${Number(value).toLocaleString(i18n.locale)}`;
             }
           },
-          title: { display: true, text: 'Vlera (€)', color: '#b86541' },
+          title: { display: true, text: i18n.value, color: '#b86541' },
           grid: { drawOnChartArea: false }
         }
       }

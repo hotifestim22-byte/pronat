@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 session_start();
+require_once __DIR__ . '/i18n.php';
 require_once __DIR__ . '/../config/database.php';
 
 function db(): PDO
@@ -16,12 +17,12 @@ function e(string $value): string
 
 function offerLabelText(string $label): string
 {
-    return [
+    return localizedText([
         'new' => 'E re',
         'discount' => 'Zbritje',
         'reserved' => 'E rezervuar',
         'sold' => 'E shitur',
-    ][$label] ?? '';
+    ][$label] ?? '');
 }
 
 function offerLabelClass(string $label): string

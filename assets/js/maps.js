@@ -1,5 +1,11 @@
 (function () {
   const defaultCenter = [41.3275, 19.8187];
+  const i18n = window.pronatI18n || {
+    mapUnavailable: 'Harta nuk u ngarkua. Kontrolloni lidhjen me internetin.',
+    mapLink: 'Shiko pronën',
+    locationSelected: 'Lokacioni u zgjodh: ',
+    locale: 'sq-AL'
+  };
 
   function readJson(id) {
     const element = document.getElementById(id);
@@ -35,7 +41,7 @@
 
   if (typeof L === 'undefined') {
     document.querySelectorAll('.property-map').forEach(function (element) {
-      element.textContent = 'Harta nuk u ngarkua. Kontrolloni lidhjen me internetin.';
+      element.textContent = i18n.mapUnavailable;
       element.classList.add('map-unavailable');
     });
     return;
@@ -56,8 +62,8 @@
         : '';
       const popup = `<div class="map-popup"><strong>${escapeHtml(property.title)}</strong>` +
         `${label}` +
-        `<span>${escapeHtml(property.address)}, ${escapeHtml(property.city)}</span><b>€ ${Number(property.price).toLocaleString('sq-AL')}</b>` +
-        `<a href="/property.php?id=${Number(property.id)}">Shiko pronën</a></div>`;
+        `<span>${escapeHtml(property.address)}, ${escapeHtml(property.city)}</span><b>€ ${Number(property.price).toLocaleString(i18n.locale)}</b>` +
+        `<a href="/property.php?id=${Number(property.id)}">${escapeHtml(i18n.mapLink)}</a></div>`;
       L.marker(position).addTo(map).bindPopup(popup);
       bounds.push(position);
     });
@@ -97,7 +103,7 @@
       const lng = position.lng;
       latitudeInput.value = lat.toFixed(7);
       longitudeInput.value = lng.toFixed(7);
-      hint.textContent = `Lokacioni u zgjodh: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      hint.textContent = `${i18n.locationSelected}${lat.toFixed(5)}, ${lng.toFixed(5)}`;
       if (!marker) {
         marker = L.marker(position, { draggable: true }).addTo(map);
         marker.on('dragend', function (event) {

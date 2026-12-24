@@ -1,6 +1,6 @@
 <?php $user = currentUser(); ?>
 <!doctype html>
-<html lang="sq">
+<html lang="<?= e(currentLanguage()) ?>">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,7 +13,7 @@
 <nav class="navbar navbar-expand-lg site-nav">
   <div class="container">
     <a class="navbar-brand fw-bold" href="/index.php">RealEstate</a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-label="Hap menynë"><span class="navbar-toggler-icon"></span></button>
     <div class="collapse navbar-collapse" id="nav">
       <ul class="navbar-nav ms-auto">
         <li class="nav-item"><a class="nav-link" href="/index.php?type=Sale">Shitje</a></li>
@@ -28,6 +28,15 @@
         <?php else: ?>
           <li class="nav-item"><a class="nav-link" href="/login.php">Kyçu</a></li>
         <?php endif; ?>
+        <li class="nav-item ms-lg-2">
+          <?php $languageQuery = $_GET; ?>
+          <select class="form-select form-select-sm mt-2 mt-lg-1" aria-label="Gjuha" onchange="window.location.href=this.value">
+            <?php foreach (['sq' => 'Shqip', 'en' => 'English', 'de' => 'Deutsch', 'it' => 'Italiano'] as $languageCode => $languageName): ?>
+              <?php $languageQuery['lang'] = $languageCode; ?>
+              <option value="<?= e((parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/') . '?' . http_build_query($languageQuery)) ?>" <?= currentLanguage() === $languageCode ? 'selected' : '' ?>><?= e($languageName) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </li>
       </ul>
     </div>
   </div>

@@ -111,7 +111,7 @@ $pageTitle='Prona';require __DIR__.'/includes/header.php';
 <input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?= $edit['id']??'' ?>">
 <div class="col-md-6"><label class="form-label">Titulli</label><input class="form-control" name="title" required value="<?= e($edit['title']??'') ?>"></div>
 <div class="col-md-3"><label class="form-label">Kategoria</label><select class="form-select" name="category_id" required><option value="">Zgjidh</option><?php foreach($categories as$c):?><option value="<?=$c['id']?>" <?=($edit&&$edit['category_id']==$c['id'])?'selected':''?>><?=e($c['name'])?></option><?php endforeach;?></select></div>
-<div class="col-md-3"><label class="form-label">Lloji</label><select class="form-select" name="listing_type"><option <?=($edit['listing_type']??'')==='Sale'?'selected':''?>>Sale</option><option <?=($edit['listing_type']??'')==='Rent'?'selected':''?>>Rent</option></select></div>
+<div class="col-md-3"><label class="form-label">Lloji</label><select class="form-select" name="listing_type"><option value="Sale" <?=($edit['listing_type']??'')==='Sale'?'selected':''?>>Sale</option><option value="Rent" <?=($edit['listing_type']??'')==='Rent'?'selected':''?>>Rent</option></select></div>
 <div class="col-md-4"><label class="form-label">Qyteti</label><input class="form-control" name="city" required value="<?=e($edit['city']??'')?>"></div>
 <div class="col-md-5"><label class="form-label">Adresa</label><input class="form-control" name="address" required value="<?=e($edit['address']??'')?>"></div>
 <div class="col-md-1"><label class="form-label">m²</label><input class="form-control" name="area_m2" type="number" step=".01" required value="<?=$edit['area_m2']??''?>"></div>

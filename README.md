@@ -28,3 +28,7 @@ Llogaria fillestare: `admin@realestate.com` / `password`.
 - Vizitorët mund të dërgojnë pyetje përmes faqes “Kontakt”; administratori i lexon dhe i menaxhon mesazhet te “Mesazhet e kontaktit”.
 
 Pranimi e shënon blerjen si të përfunduar brenda portalit; pagesat online nuk janë pjesë e projektit.
+
+## Gjuhët
+- Ndërfaqja mund të shfaqet në shqip, anglisht, gjermanisht ose italisht nga përzgjedhësi i gjuhës në menynë kryesore.
+- Gjuha e zgjedhur ruhet gjatë sesionit. Titujt, përshkrimet dhe përmbajtja tjetër e shkruar nga përdoruesit nuk përkthehen automatikisht.

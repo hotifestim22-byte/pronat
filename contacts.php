@@ -29,7 +29,7 @@ $pageTitle='Mesazhet e kontaktit';require __DIR__.'/includes/header.php';
       <td><?=e($message['subject'])?></td>
       <td class="contact-message-cell"><?=nl2br(e($message['message']))?></td>
       <td><?=e(substr($message['created_at'],0,16))?></td>
-      <td><form method="post"><input type="hidden" name="id" value="<?=(int)$message['id']?>"><select class="form-select form-select-sm" name="status" onchange="this.form.submit()"><?php foreach(['New','Read','Closed'] as$status):?><option <?= $message['status']===$status?'selected':'' ?>><?=$status?></option><?php endforeach;?></select></form></td>
+      <td><form method="post"><input type="hidden" name="id" value="<?=(int)$message['id']?>"><select class="form-select form-select-sm" name="status" onchange="this.form.submit()"><?php foreach(['New','Read','Closed'] as$status):?><option value="<?=$status?>" <?= $message['status']===$status?'selected':'' ?>><?=$status?></option><?php endforeach;?></select></form></td>
     </tr>
   <?php endforeach;?>
   <?php if(!$messages):?><tr><td colspan="5" class="text-center text-muted py-5">Ende nuk ka mesazhe kontakti.</td></tr><?php endif;?>

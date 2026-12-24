@@ -85,7 +85,7 @@ $pageTitle='Kërkesat';require __DIR__.'/includes/header.php';
     <?php elseif($i['inquiry_type']==='contact'):?>
       <form method="post">
         <input type="hidden" name="action" value="status"><input type="hidden" name="id" value="<?=$i['id']?>">
-        <select class="form-select form-select-sm" name="status" onchange="this.form.submit()"><?php foreach(['New','Read','Closed'] as$s):?><option <?=($i['status']===$s?'selected':'')?>><?=$s?></option><?php endforeach;?></select>
+        <select class="form-select form-select-sm" name="status" onchange="this.form.submit()"><?php foreach(['New','Read','Closed'] as$s):?><option value="<?=$s?>" <?=($i['status']===$s?'selected':'')?>><?=$s?></option><?php endforeach;?></select>
       </form>
     <?php else:?>
       <span class="badge <?= $i['status']==='Accepted'?'text-bg-success':($i['status']==='Rejected'?'text-bg-danger':'text-bg-secondary') ?>"><?=e($i['status'])?></span>

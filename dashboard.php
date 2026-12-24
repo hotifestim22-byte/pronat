@@ -42,7 +42,7 @@ if($showSalesChart){
   for($monthIndex=0;$monthIndex<12;$monthIndex++){
     $month=$monthStart->modify('+'.$monthIndex.' months');
     $monthKey=$month->format('Y-m');
-    $chartLabels[]=$monthNames[$month->format('M')].' '.$month->format('y');
+    $chartLabels[]=localizedText($monthNames[$month->format('M')]).' '.$month->format('y');
     $chartSales[]=(int)($salesByMonth[$monthKey]['sale_count']??0);
     $chartValues[]=(float)($salesByMonth[$monthKey]['sale_value']??0);
   }
@@ -73,14 +73,14 @@ $pageTitle='Dashboard';require __DIR__.'/includes/header.php';
 ?>
 <section class="dashboard-heading">
   <div><span class="section-kicker">Paneli yt</span><h1>Përshëndetje, <?=e($user['name'])?></h1><p class="text-muted mb-0">Ja një përmbledhje e aktivitetit në RealEstate.</p></div>
-  <span class="role-pill"><?=e($isBuyer?'Blerës':($isSeller?'Shitës':'Administrator'))?></span>
+  <span class="role-pill"><?=e($isBuyer?localizedText('Blerës'):($isSeller?localizedText('Shitës i pronës'):localizedText('Administrator')))?></span>
 </section>
-<div class="dashboard-stats mb-4">
+<div class="dashboard-stats mb-4"> 
   <?php
   $cards=$isBuyer
     ? [['Prona aktive',$propertyCount,'icon-home'],['Për shitje',$activeCount,'icon-sale'],['Me qira',$agentCount,'icon-rent']]
     : ($isAdmin
-      ? [['Gjithsej prona',$propertyCount,'icon-home'],['Aktive',$activeCount,'icon-sale'],['Shitës',$agentCount,'icon-rent'],['Kërkesa',$inquiryCount,'icon-requests']]
+      ? [['Gjithsej prona',$propertyCount,'icon-home'],['Aktive',$activeCount,'icon-sale'],['Shitësit',$agentCount,'icon-rent'],['Kërkesa',$inquiryCount,'icon-requests']]
       : [['Pronat e mia',$propertyCount,'icon-home'],['Aktive',$activeCount,'icon-sale'],['Kërkesa',$inquiryCount,'icon-requests']]);
   foreach($cards as $card):?>
     <article class="overview-stat"><span class="stat-icon <?=$card[2]?>">⌂</span><span class="stat-label"><?=e($card[0])?></span><strong><?=$card[1]?></strong><small>Përditësuar tani</small></article>
