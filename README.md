@@ -6,11 +6,10 @@
 - MySQL/MariaDB
 
 ## Instalimi
-1. Vendosni projektin në `C:\laragon\www\projekti2`.
-2. Importoni `schema.sql` përmes phpMyAdmin ose MySQL CLI.
-3. Hapeni `http://localhost/projekti2/`.
-
-`config/database.php` përdor `localhost`, bazën `projekt2`, përdoruesin `root` dhe pa fjalëkalim. Ndryshoni vlerat sipas instalimit tuaj.
+1. Vendosni projektin në `C:\laragon\www\pronat`.
+2. Kopjoni `.env.example` në `.env` dhe vendosni kredencialet e databazës. Në Laragon, vlerat fillestare zakonisht janë `DB_NAME=projekt2`, `DB_USERNAME=root` dhe fjalëkalim bosh.
+3. Për instalim të ri, importoni `schema.sql` në MySQL.
+4. Hapeni `http://localhost/pronat/`.
 
 Llogaria fillestare: `admin@realestate.com` / `password`.
 
@@ -30,7 +29,7 @@ Llogaria fillestare: `admin@realestate.com` / `password`.
 
 Pranimi e shënon blerjen si të përfunduar brenda portalit; pagesat online nuk janë pjesë e projektit.
 
-Për databazat ekzistuese, ekzekutoni një herë `migrations/2026_12_23_favorites_ratings.sql` në databazën e projektit. Instalimet e reja i krijojnë tabelat përmes `schema.sql`.
+Për databazat ekzistuese, ekzekutoni një herë `migrations/2026_12_23_add_property_favorites_ratings.sql` në databazën e projektit. Instalimet e reja i krijojnë tabelat përmes `schema.sql`.
 
 ## Gjuhët
 - Ndërfaqja mund të shfaqet në shqip, anglisht, gjermanisht ose italisht nga përzgjedhësi i gjuhës në menynë kryesore.

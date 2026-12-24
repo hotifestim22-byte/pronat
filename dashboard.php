@@ -112,7 +112,7 @@ $pageTitle='Dashboard';require __DIR__.'/includes/header.php';
       <?php foreach($recentProperties as$property):?>
         <article class="listing-row">
           <div class="listing-thumb"><span><?= $property['listing_type']==='Rent'?'Q':'S' ?></span></div>
-          <div class="listing-info"><strong><?=e($property['title'])?></strong><small><?=e($property['city'])?> · <?=e($property['listing_type'])?></small></div>
+          <div class="listing-info"><strong><?=e($property['title'])?></strong><smallZ  ><?=e($property['city'])?> · <?=e($property['listing_type'])?></small></div>
           <strong class="listing-price">€ <?=number_format((float)$property['price'],0)?></strong>
           <a class="stretched-link" aria-label="Shiko <?=e($property['title'])?>" href="<?=($isAdmin||$isSeller)?'/properties.php?edit='.(int)$property['id']:'/property.php?id='.(int)$property['id']?>"></a>
         </article>
