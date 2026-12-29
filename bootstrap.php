@@ -14,6 +14,23 @@ function e(string $value): string
     return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 }
 
+function propertyUploadDirectory(): string
+{
+    return dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads';
+}
+
+function propertyImageUrl(string $imagePath): string
+{
+    $fileName = basename(str_replace(['/', '\\'], '/', $imagePath));
+    $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '/');
+    $basePath = rtrim(dirname($scriptName), '/');
+    if ($basePath === '' || $basePath === '.' || $basePath === '/') {
+        $basePath = '';
+    }
+
+    return $basePath . '/image.php?file=' . rawurlencode($fileName);
+}
+
 function offerLabelText(string $label): string
 {
     return [
@@ -74,3 +91,4 @@ function flash(string $key, ?string $message = null): ?string
     unset($_SESSION['flash'][$key]);
     return $value;
 }
+
