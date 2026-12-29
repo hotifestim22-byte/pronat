@@ -14,6 +14,17 @@ function e(string $value): string
     return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 }
 
+function currentLanguage(): string
+{
+    $language = $_GET['lang'] ?? $_SESSION['lang'] ?? 'sq';
+    if (!is_string($language) || !in_array($language, ['sq', 'en', 'de', 'it'], true)) {
+        $language = 'sq';
+    }
+
+    $_SESSION['lang'] = $language;
+    return $language;
+}
+
 function propertyUploadDirectory(): string
 {
     return dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads';
