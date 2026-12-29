@@ -9,7 +9,7 @@ if (is_file($envFile)) {
         exit('Skedari .env nuk mund të lexohet.');
     }
 
-    foreach (['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USERNAME', 'DB_PASSWORD'] as $key) {
+    foreach (['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USERNAME', 'DB_PASSWORD', 'MAIL_FROM'] as $key) {
         if (getenv($key) === false && isset($localEnvironment[$key])) {
             putenv($key . '=' . $localEnvironment[$key]);
         }

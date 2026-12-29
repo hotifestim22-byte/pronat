@@ -6,10 +6,10 @@ $isSeller=$user['role']==='agent';
 $isBuyer=$user['role']==='buyer';
 
 if ($isAdmin) {
-  $propertyCount=(int)db()->query("SELECT COUNT(*) FROM properties")->fetchColumn();
-  $activeCount=(int)db()->query("SELECT COUNT(*) FROM properties WHERE status='active'")->fetchColumn();
   $agentCount=(int)db()->query("SELECT COUNT(*) FROM users WHERE role='agent'")->fetchColumn();
-  $inquiryCount=(int)db()->query("SELECT COUNT(*) FROM inquiries")->fetchColumn();
+  $propertyCount=0;
+  $activeCount=0;
+  $inquiryCount=0;
 } elseif ($isSeller) {
   $count=db()->prepare("SELECT COUNT(*) FROM properties WHERE user_id=?");$count->execute([$user['id']]);$propertyCount=(int)$count->fetchColumn();
   $count=db()->prepare("SELECT COUNT(*) FROM properties WHERE user_id=? AND status='active'");$count->execute([$user['id']]);$activeCount=(int)$count->fetchColumn();
@@ -22,7 +22,7 @@ if ($isAdmin) {
   $inquiryCount=0;
 }
 
-$showSalesChart=!$isBuyer;
+$showSalesChart=$isSeller;
 if($showSalesChart){
   $monthStart=(new DateTimeImmutable('first day of this month'))->modify('-11 months');
   $salesSql="SELECT DATE_FORMAT(COALESCE(i.decided_at,i.created_at),'%Y-%m') AS month_key,
@@ -30,8 +30,8 @@ if($showSalesChart){
     FROM inquiries i JOIN properties p ON p.id=i.property_id
     WHERE i.inquiry_type='purchase' AND i.status='Accepted' AND p.listing_type='Sale'
       AND COALESCE(i.decided_at,i.created_at)>=?";
-  $salesParams=[$monthStart->format('Y-m-d 00:00:00')];
-  if(!$isAdmin){$salesSql.=" AND p.user_id=?";$salesParams[]=$user['id'];}
+  $salesSql.=" AND p.user_id=?";
+  $salesParams=[$monthStart->format('Y-m-d 00:00:00'),$user['id']];
   $salesSql.=" GROUP BY DATE_FORMAT(COALESCE(i.decided_at,i.created_at),'%Y-%m')";
   $salesQuery=db()->prepare($salesSql);$salesQuery->execute($salesParams);
   $salesByMonth=[];
@@ -54,20 +54,19 @@ if ($isBuyer) {
   $recentQuery=db()->query("SELECT id,title,city,price,listing_type,status FROM properties WHERE status='active' ORDER BY created_at DESC LIMIT 5");
   $activityQuery=db()->prepare("SELECT i.status,i.message,i.created_at,p.title property_title FROM inquiries i JOIN properties p ON p.id=i.property_id WHERE i.buyer_id=? AND i.inquiry_type='purchase' ORDER BY i.created_at DESC LIMIT 5");
   $activityQuery->execute([$user['id']]);
+} elseif($isSeller) {
+  $recentQuery=db()->prepare("SELECT id,title,city,price,listing_type,status FROM properties WHERE user_id=? ORDER BY created_at DESC LIMIT 5");
+  $recentQuery->execute([$user['id']]);
+  $activityQuery=db()->prepare("SELECT i.status,i.message,i.created_at,p.title property_title FROM inquiries i JOIN properties p ON p.id=i.property_id WHERE p.user_id=? ORDER BY i.created_at DESC LIMIT 5");
+  $activityQuery->execute([$user['id']]);
 } else {
-  $propertySql="SELECT id,title,city,price,listing_type,status FROM properties";
-  $propertyParams=[];
-  if (!$isAdmin) {$propertySql.=" WHERE user_id=?";$propertyParams[]=$user['id'];}
-  $propertySql.=" ORDER BY created_at DESC LIMIT 5";
-  $recentQuery=db()->prepare($propertySql);$recentQuery->execute($propertyParams);
-  $activitySql="SELECT i.status,i.message,i.created_at,p.title property_title FROM inquiries i JOIN properties p ON p.id=i.property_id";
-  $activityParams=[];
-  if (!$isAdmin) {$activitySql.=" WHERE p.user_id=?";$activityParams[]=$user['id'];}
-  $activitySql.=" ORDER BY i.created_at DESC LIMIT 5";
-  $activityQuery=db()->prepare($activitySql);$activityQuery->execute($activityParams);
+  $recentProperties=[];
+  $recentActivity=[];
 }
-$recentProperties=$recentQuery->fetchAll();
-$recentActivity=$activityQuery->fetchAll();
+if(!$isAdmin){
+  $recentProperties=$recentQuery->fetchAll();
+  $recentActivity=$activityQuery->fetchAll();
+}
 $sellerPropertyActivity=[];
 if($isSeller){
   $propertyActivityQuery=db()->prepare("SELECT activity.property_title,activity.person_name,activity.activity_type,
@@ -103,7 +102,7 @@ $pageTitle='Dashboard';require __DIR__.'/includes/header.php';
   $cards=$isBuyer
     ? [['Prona aktive',$propertyCount,'icon-home'],['Për shitje',$activeCount,'icon-sale'],['Me qira',$agentCount,'icon-rent']]
     : ($isAdmin
-      ? [['Gjithsej prona',$propertyCount,'icon-home'],['Aktive',$activeCount,'icon-sale'],['Shitësit',$agentCount,'icon-rent'],['Kërkesa',$inquiryCount,'icon-requests']]
+      ? [['Shitësit',$agentCount,'icon-rent']]
       : [['Pronat e mia',$propertyCount,'icon-home'],['Aktive',$activeCount,'icon-sale'],['Kërkesa',$inquiryCount,'icon-requests']]);
   foreach($cards as $card):?>
     <article class="overview-stat"><span class="stat-icon <?=$card[2]?>">⌂</span><span class="stat-label"><?=e($card[0])?></span><strong><?=$card[1]?></strong><small>Përditësuar tani</small></article>
@@ -113,7 +112,7 @@ $pageTitle='Dashboard';require __DIR__.'/includes/header.php';
 <section class="dashboard-panel sales-analytics mb-4">
   <div class="panel-heading">
     <div><span class="section-kicker">Performanca · 12 muajt e fundit</span><h2>Analitika e shitjeve</h2><p class="text-muted mb-0">Shitjet llogariten kur oferta pranohet nga shitësi.</p></div>
-    <span class="role-pill"><?= $isAdmin?'Të gjithë shitësit':'Shitjet e mia' ?></span>
+    <span class="role-pill">Shitjet e mia</span>
   </div>
   <div class="sales-chart-layout">
     <div class="sales-chart-wrap"><canvas id="sales-chart" aria-label="Grafiku mujor i shitjeve dhe vlerës së marrëveshjeve"></canvas></div>
@@ -163,10 +162,17 @@ $pageTitle='Dashboard';require __DIR__.'/includes/header.php';
   <?php endif;?>
 </section>
 <?php endif;?>
+<?php if($isAdmin):?>
+<section class="dashboard-panel quick-actions">
+  <div class="panel-heading"><div><span class="section-kicker">Shkurtore</span><h2>Veprime të shpejta</h2></div></div>
+  <a href="/users.php">Menaxho shitësit <span>→</span></a>
+  <a href="/contacts.php">Mesazhet e kontaktit <span>→</span></a>
+</section>
+<?php else:?>
 <div class="dashboard-grid">
   <section class="dashboard-panel">
     <div class="panel-heading"><div><span class="section-kicker"><?= $isBuyer?'Për ty':'Menaxhimi' ?></span><h2><?= $isBuyer?'Prona të fundit':'Pronat e fundit' ?></h2></div>
-      <?php if($isAdmin||$isSeller):?><a class="btn btn-sm btn-outline-primary" href="/properties.php">Menaxho pronat</a><?php else:?><a class="btn btn-sm btn-outline-primary" href="/index.php">Shfleto të gjitha</a><?php endif;?>
+      <?php if($isSeller):?><a class="btn btn-sm btn-outline-primary" href="/properties.php">Menaxho pronat</a><?php else:?><a class="btn btn-sm btn-outline-primary" href="/index.php">Shfleto të gjitha</a><?php endif;?>
     </div>
     <div class="dashboard-listings">
       <?php foreach($recentProperties as$property):?>
@@ -174,7 +180,7 @@ $pageTitle='Dashboard';require __DIR__.'/includes/header.php';
           <div class="listing-thumb"><span><?= $property['listing_type']==='Rent'?'Q':'S' ?></span></div>
           <div class="listing-info"><strong><?=e($property['title'])?></strong><smallZ  ><?=e($property['city'])?> · <?=e($property['listing_type'])?></small></div>
           <strong class="listing-price">€ <?=number_format((float)$property['price'],0)?></strong>
-          <a class="stretched-link" aria-label="Shiko <?=e($property['title'])?>" href="<?=($isAdmin||$isSeller)?'/properties.php?edit='.(int)$property['id']:'/property.php?id='.(int)$property['id']?>"></a>
+          <a class="stretched-link" aria-label="Shiko <?=e($property['title'])?>" href="<?=$isSeller?'/properties.php?edit='.(int)$property['id']:'/property.php?id='.(int)$property['id']?>"></a>
         </article>
       <?php endforeach;?>
       <?php if(!$recentProperties):?><p class="empty-state">Nuk ka prona për t’u shfaqur.</p><?php endif;?>
@@ -192,7 +198,6 @@ $pageTitle='Dashboard';require __DIR__.'/includes/header.php';
         <a href="/properties.php">Shto ose ndrysho pronë <span>→</span></a>
         <a href="/inquiries.php">Shiko kërkesat <span>→</span></a>
         <a href="/sales_history.php"><?=e(localizedText('Historia e shitjeve'))?> <span>→</span></a>
-        <?php if($isAdmin):?><a href="/users.php">Menaxho shitësit <span>→</span></a><a href="/contacts.php">Mesazhet e kontaktit <span>→</span></a><?php endif;?>
       <?php endif;?>
     </section>
     <section class="dashboard-panel activity-panel">
@@ -204,4 +209,5 @@ $pageTitle='Dashboard';require __DIR__.'/includes/header.php';
     </section>
   </aside>
 </div>
+<?php endif;?>
 <?php require __DIR__.'/includes/footer.php'; ?>

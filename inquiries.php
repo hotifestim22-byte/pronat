@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__.'/includes/bootstrap.php';
-$user=requireRole(['admin','agent']);
-$isAdmin=$user['role']==='admin';
+$user=requireRole(['agent']);
 
 if ($_SERVER['REQUEST_METHOD']==='POST') {
   $action=$_POST['action']??'';
@@ -13,9 +12,9 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
       db()->beginTransaction();
       $sql="SELECT i.id,i.property_id,i.status,i.inquiry_type,p.status property_status
         FROM inquiries i JOIN properties p ON p.id=i.property_id
-        WHERE i.id=?".($isAdmin?'':" AND p.user_id=?")." FOR UPDATE";
+        WHERE i.id=? AND p.user_id=? FOR UPDATE";
       $check=db()->prepare($sql);
-      $check->execute($isAdmin?[$id]:[$id,$user['id']]);
+      $check->execute([$id,$user['id']]);
       $inquiry=$check->fetch();
       if (!$inquiry || $inquiry['inquiry_type']!=='purchase' || $inquiry['status']!=='Pending') {
         db()->rollBack();
@@ -44,8 +43,8 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     }
   } elseif ($action==='status' && in_array($status,['New','Read','Closed'],true)) {
     $check=db()->prepare("SELECT i.id FROM inquiries i JOIN properties p ON p.id=i.property_id
-      WHERE i.id=? AND i.inquiry_type='contact'".($isAdmin?'':" AND p.user_id=?"));
-    $check->execute($isAdmin?[$id]:[$id,$user['id']]);
+      WHERE i.id=? AND i.inquiry_type='contact' AND p.user_id=?");
+    $check->execute([$id,$user['id']]);
     if ($check->fetch()) {
       $update=db()->prepare("UPDATE inquiries SET status=? WHERE id=?");
       $update->execute([$status,$id]);
@@ -57,9 +56,9 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 
 $sql="SELECT i.*,p.title property_title,p.user_id,u.name buyer_name
   FROM inquiries i JOIN properties p ON p.id=i.property_id
-  LEFT JOIN users u ON u.id=i.buyer_id";
-$params=[];
-if (!$isAdmin) { $sql.=" WHERE p.user_id=?"; $params[]=$user['id']; }
+  LEFT JOIN users u ON u.id=i.buyer_id
+  WHERE p.user_id=?";
+$params=[$user['id']];
 $sql.=" ORDER BY i.created_at DESC";
 $query=db()->prepare($sql);$query->execute($params);$inquiries=$query->fetchAll();
 $pageTitle='Kërkesat';require __DIR__.'/includes/header.php';

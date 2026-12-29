@@ -22,7 +22,7 @@
         <?php if ($user): ?>
           <li class="nav-item"><a class="nav-link" href="/dashboard.php">Dashboard</a></li>
           <li class="nav-item"><a class="nav-link" href="/favorites.php">Të preferuarat</a></li>
-          <?php if (in_array($user['role'], ['admin','agent'], true)): ?>
+          <?php if ($user['role'] === 'agent'): ?>
             <li class="nav-item"><a class="nav-link" href="/properties.php">Menaxho pronat</a></li>
           <?php endif; ?>
           <li class="nav-item"><a class="nav-link" href="/logout.php">Dalje (<?= e($user['name']) ?>)</a></li>

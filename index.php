@@ -149,7 +149,7 @@ require __DIR__ . '/includes/header.php';
     <span class="text-muted small"><?= count($mapProperties) ?> nga <?= count($properties) ?> prona të shfaqura</span>
   </div>
   <div id="properties-map" class="property-map" aria-label="Harta e lokacioneve të pronave aktive"></div>
-  <?php if (count($mapProperties) < count($properties) && currentUser() && in_array(currentUser()['role'], ['admin','agent'], true)): ?>
+  <?php if (count($mapProperties) < count($properties) && currentUser() && currentUser()['role'] === 'agent'): ?>
     <p class="alert alert-warning mt-3 mb-0">Disa prona nuk kanë pikë të caktuar. Redaktoji dhe vendos shënuesin te adresa e saktë: <a href="/properties.php">Menaxho pronat</a>.</p>
   <?php endif; ?>
   <script type="application/json" id="properties-map-data"><?= json_encode($mapProperties, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT) ?></script>

@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__.'/includes/bootstrap.php';
-$user=requireRole(['admin','agent']); $isAdmin=$user['role']==='admin';
+$user=requireRole(['agent']);
 
 function savePropertyImages(int $propertyId): bool
 {
@@ -53,8 +53,8 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
   $action=$_POST['action']??'';
   if ($action==='delete_image') {
     $imageId=(int)$_POST['image_id']; $propertyId=(int)$_POST['property_id'];
-    $check=db()->prepare("SELECT pi.* FROM property_images pi JOIN properties p ON p.id=pi.property_id WHERE pi.id=?".($isAdmin?'':" AND p.user_id=?"));
-    $check->execute($isAdmin?[$imageId]:[$imageId,$user['id']]);
+    $check=db()->prepare("SELECT pi.* FROM property_images pi JOIN properties p ON p.id=pi.property_id WHERE pi.id=? AND p.user_id=?");
+    $check->execute([$imageId,$user['id']]);
     if ($image=$check->fetch()) {
       $file=__DIR__.'/uploads/'.$image['image_path'];
       if (is_file($file)) unlink($file);
@@ -64,8 +64,8 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     redirect('/properties.php?edit='.$propertyId);
   } elseif ($action==='delete') {
     $id=(int)$_POST['id'];
-    $check=db()->prepare("SELECT id FROM properties WHERE id=?".($isAdmin?'':" AND user_id=?"));
-    $check->execute($isAdmin?[$id]:[$id,$user['id']]);
+    $check=db()->prepare("SELECT id FROM properties WHERE id=? AND user_id=?");
+    $check->execute([$id,$user['id']]);
     if ($check->fetch()) { $d=db()->prepare("DELETE FROM properties WHERE id=?"); $d->execute([$id]); flash('success','Prona u fshi.'); }
   } elseif ($action==='save') {
     $id=(int)($_POST['id']??0); $title=trim($_POST['title']??''); $description=trim($_POST['description']??'');
@@ -79,8 +79,8 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     if (!$title||!$description||!$city||!$address||$area<=0||$price<=0||$category<=0||!in_array($type,['Sale','Rent'],true)||!in_array($status,['active','inactive'],true)||!in_array($offerLabel,['none','new','discount','reserved','sold'],true)||!$coordinatesValid) {
       flash('error','Plotësoni saktë të gjitha fushat.');
     } else if ($id) {
-      $check=db()->prepare("SELECT id FROM properties WHERE id=?".($isAdmin?'':" AND user_id=?"));
-      $check->execute($isAdmin?[$id]:[$id,$user['id']]);
+      $check=db()->prepare("SELECT id FROM properties WHERE id=? AND user_id=?");
+      $check->execute([$id,$user['id']]);
       if ($check->fetch()) {
         $s=db()->prepare("UPDATE properties SET category_id=?,title=?,description=?,city=?,address=?,area_m2=?,price=?,latitude=?,longitude=?,listing_type=?,status=?,offer_label=? WHERE id=?"); $s->execute([$category,$title,$description,$city,$address,$area,$price,$latitude,$longitude,$type,$status,$offerLabel,$id]);
         $imagesSaved=savePropertyImages($id);
@@ -97,10 +97,10 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 }
 $edit=null;
 if (isset($_GET['edit'])) {
-  $id=(int)$_GET['edit']; $q=db()->prepare("SELECT * FROM properties WHERE id=?".($isAdmin?'':" AND user_id=?")); $q->execute($isAdmin?[$id]:[$id,$user['id']]); $edit=$q->fetch();
+  $id=(int)$_GET['edit']; $q=db()->prepare("SELECT * FROM properties WHERE id=? AND user_id=?"); $q->execute([$id,$user['id']]); $edit=$q->fetch();
 }
-$sql="SELECT p.*,c.name category_name,u.name agent_name FROM properties p JOIN categories c ON c.id=p.category_id JOIN users u ON u.id=p.user_id";
-$params=[]; if(!$isAdmin){$sql.=" WHERE p.user_id=?";$params[]=$user['id'];}$sql.=" ORDER BY p.created_at DESC";
+$sql="SELECT p.*,c.name category_name,u.name agent_name FROM properties p JOIN categories c ON c.id=p.category_id JOIN users u ON u.id=p.user_id WHERE p.user_id=?";
+$params=[$user['id']];$sql.=" ORDER BY p.created_at DESC";
 $q=db()->prepare($sql);$q->execute($params);$properties=$q->fetchAll();
 $categories=db()->query("SELECT * FROM categories ORDER BY name")->fetchAll();
 $pageTitle='Prona';require __DIR__.'/includes/header.php';

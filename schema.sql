@@ -67,6 +67,8 @@ CREATE TABLE contact_messages (
  phone VARCHAR(30) NOT NULL,
  subject VARCHAR(180) NOT NULL,
  message TEXT NOT NULL,
+ admin_reply TEXT NULL,
+ replied_at DATETIME NULL,
  status ENUM('New','Read','Closed') NOT NULL DEFAULT 'New',
  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;

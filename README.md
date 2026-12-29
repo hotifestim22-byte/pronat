@@ -11,11 +11,14 @@
 3. Për instalim të ri, importoni `schema.sql` në MySQL.
 4. Hapeni `http://localhost/pronat/`.
 
+Për përgjigjet me email nga administratori, caktoni `MAIL_FROM` në `.env` me adresën dërguese dhe sigurohuni që hosti të ketë shërbim email të konfiguruar. Për databazat ekzistuese, ekzekutoni një herë `migrations/2026_12_28_contact_message_replies.sql`.
+
 Llogaria fillestare: `admin@realestate.com` / `password`.
 
 ## Testim i shpejtë
 - Hyni si admin dhe krijoni agjentë.
 - Krijoni kategori dhe prona.
+- Administratori menaxhon llogaritë e shitësve dhe mesazhet e kontaktit; çdo shitës/agjent mund të shohë e menaxhojë vetëm pronat dhe kërkesat e veta.
 - Provojeni filtrimin në portal.
 - Dërgoni kërkesë si vizitor.
 - Hyni si agjent dhe kontrolloni vetëm pronat dhe kërkesat e veta.
@@ -24,7 +27,7 @@ Llogaria fillestare: `admin@realestate.com` / `password`.
 - Kur shitësi pranon, prona hiqet nga ofertat aktive dhe blerësi sheh “Accepted” te “Ofertat e mia”.
 - Paneli i shitësit dhe adminit paraqet shitjet e pranuara për 12 muajt e fundit, si numër dhe vlerë oferte.
 - Shitësi vendos lokacionin duke klikuar hartën kur shton ose redakton pronën; prona shfaqet në hartën e portalit dhe faqen e detajeve.
-- Vizitorët mund të dërgojnë pyetje përmes faqes “Kontakt”; administratori i lexon dhe i menaxhon mesazhet te “Mesazhet e kontaktit”.
+- Vizitorët mund të dërgojnë pyetje përmes faqes “Kontakt”; administratori mund t’u përgjigjet me email te “Mesazhet e kontaktit”.
 - Përdoruesit e kyçur mund t’i ruajnë pronat te të preferuarat; blerësit e kyçur mund t’i vlerësojnë me 1–5 yje dhe ta ndryshojnë vlerësimin më vonë.
 
 Pranimi e shënon blerjen si të përfunduar brenda portalit; pagesat online nuk janë pjesë e projektit.
