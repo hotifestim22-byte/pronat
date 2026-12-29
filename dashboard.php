@@ -191,6 +191,7 @@ $pageTitle='Dashboard';require __DIR__.'/includes/header.php';
       <?php else:?>
         <a href="/properties.php">Shto ose ndrysho pronë <span>→</span></a>
         <a href="/inquiries.php">Shiko kërkesat <span>→</span></a>
+        <a href="/sales_history.php"><?=e(localizedText('Historia e shitjeve'))?> <span>→</span></a>
         <?php if($isAdmin):?><a href="/users.php">Menaxho shitësit <span>→</span></a><a href="/contacts.php">Mesazhet e kontaktit <span>→</span></a><?php endif;?>
       <?php endif;?>
     </section>
