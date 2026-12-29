@@ -30,6 +30,21 @@ function localizedText(string $text): string
     return $text;
 }
 
+function propertyRatingSummary(float $average, int $count): string
+{
+    if ($count <= 0) {
+        return '<span class="rating-empty">' . e(localizedText('Ende pa vlerësime')) . '</span>';
+    }
+
+    $average = min(5, max(0, $average));
+    $stars = str_repeat('★', (int)round($average)) . str_repeat('☆', 5 - (int)round($average));
+    $rating = number_format($average, 1);
+    $ratingLabel = $count === 1 ? 'vlerësim' : 'vlerësime';
+
+    return '<span class="rating-summary"><span class="rating-stars" aria-label="' . e($rating . ' / 5') . '">' . $stars .
+        '</span><span>' . e($rating) . ' (' . $count . ' ' . e(localizedText($ratingLabel)) . ')</span></span>';
+}
+
 function propertyUploadDirectory(): string
 {
     return dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads';
