@@ -25,6 +25,11 @@ function currentLanguage(): string
     return $language;
 }
 
+function localizedText(string $text): string
+{
+    return $text;
+}
+
 function propertyUploadDirectory(): string
 {
     return dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads';
