@@ -22,7 +22,7 @@ if ($isAdmin) {
   $inquiryCount=0;
 }
 
-$showSalesChart=$isSeller;
+$showSalesChart=!$isBuyer;
 if($showSalesChart){
   $monthStart=(new DateTimeImmutable('first day of this month'))->modify('-11 months');
   $salesSql="SELECT DATE_FORMAT(COALESCE(i.decided_at,i.created_at),'%Y-%m') AS month_key,
@@ -30,8 +30,11 @@ if($showSalesChart){
     FROM inquiries i JOIN properties p ON p.id=i.property_id
     WHERE i.inquiry_type='purchase' AND i.status='Accepted' AND p.listing_type='Sale'
       AND COALESCE(i.decided_at,i.created_at)>=?";
-  $salesSql.=" AND p.user_id=?";
-  $salesParams=[$monthStart->format('Y-m-d 00:00:00'),$user['id']];
+  $salesParams=[$monthStart->format('Y-m-d 00:00:00')];
+  if($isSeller){
+    $salesSql.=" AND p.user_id=?";
+    $salesParams[]=$user['id'];
+  }
   $salesSql.=" GROUP BY DATE_FORMAT(COALESCE(i.decided_at,i.created_at),'%Y-%m')";
   $salesQuery=db()->prepare($salesSql);$salesQuery->execute($salesParams);
   $salesByMonth=[];
@@ -112,7 +115,7 @@ $pageTitle='Dashboard';require __DIR__.'/includes/header.php';
 <section class="dashboard-panel sales-analytics mb-4">
   <div class="panel-heading">
     <div><span class="section-kicker">Performanca · 12 muajt e fundit</span><h2>Analitika e shitjeve</h2><p class="text-muted mb-0">Shitjet llogariten kur oferta pranohet nga shitësi.</p></div>
-    <span class="role-pill">Shitjet e mia</span>
+    <span class="role-pill"><?= $isAdmin?'Të gjithë shitësit':'Shitjet e mia' ?></span>
   </div>
   <div class="sales-chart-layout">
     <div class="sales-chart-wrap"><canvas id="sales-chart" aria-label="Grafiku mujor i shitjeve dhe vlerës së marrëveshjeve"></canvas></div>
