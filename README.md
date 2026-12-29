@@ -13,6 +13,8 @@
 
 Për përgjigjet me email nga administratori, caktoni `MAIL_FROM` në `.env` me adresën dërguese dhe sigurohuni që hosti të ketë shërbim email të konfiguruar. Për databazat ekzistuese, ekzekutoni një herë `migrations/2026_12_28_contact_message_replies.sql`.
 
+Fotot e pronave ruhen në databazën MySQL që të mos humbin gjatë ridislokimit. Për databazat ekzistuese, ekzekutoni `migrations/2026_12_29_persist_property_images.sql` para ngarkimit të kodit të ri. Fotot e vjetra që janë zhdukur nga serveri duhet të ngarkohen përsëri.
+
 Llogaria fillestare: `admin@realestate.com` / `password`.
 
 ## Testim i shpejtë

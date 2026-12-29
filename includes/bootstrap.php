@@ -50,16 +50,15 @@ function propertyUploadDirectory(): string
     return dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads';
 }
 
-function propertyImageUrl(string $imagePath): string
+function propertyImageUrl(int $imageId): string
 {
-    $fileName = basename(str_replace(['/', '\\'], '/', $imagePath));
     $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '/');
     $basePath = rtrim(dirname($scriptName), '/');
     if ($basePath === '' || $basePath === '.' || $basePath === '/') {
         $basePath = '';
     }
 
-    return $basePath . '/image.php?file=' . rawurlencode($fileName);
+    return $basePath . '/image.php?id=' . $imageId;
 }
 
 function offerLabelText(string $label): string

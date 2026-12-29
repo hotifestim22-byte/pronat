@@ -8,11 +8,6 @@ function storeUploadedPropertyImages(int $propertyId): ?string
   if (!is_array($files)||!isset($files['name'],$files['tmp_name'],$files['error'],$files['size'])||!is_array($files['name'])) return null;
   if (!array_filter($files['error'],static fn($error):bool=>$error!==UPLOAD_ERR_NO_FILE)) return null;
 
-  $uploadDir=propertyUploadDirectory();
-  if ((!is_dir($uploadDir)&&!mkdir($uploadDir,0755,true)&&!is_dir($uploadDir))||!is_writable($uploadDir)) {
-    return 'Dosja për fotografi nuk mund të krijohet ose nuk lejon shkrimin.';
-  }
-
   $errors=[];
   foreach ($files['name'] as $i=>$original) {
     $error=$files['error'][$i]??UPLOAD_ERR_NO_FILE;
@@ -23,20 +18,32 @@ function storeUploadedPropertyImages(int $propertyId): ?string
     }
 
     $tmp=$files['tmp_name'][$i]??'';
-    $ext=strtolower(pathinfo((string)$original,PATHINFO_EXTENSION));
-    if (!is_uploaded_file($tmp)||!in_array($ext,['jpg','jpeg','png','webp'],true)||(int)$files['size'][$i]>5*1024*1024) {
+    if (!is_uploaded_file($tmp)||(int)$files['size'][$i]>5*1024*1024) {
       $errors[]=(string)$original.': lejohet vetëm JPG, PNG ose WEBP deri në 5MB.';
       continue;
     }
 
-    $name=bin2hex(random_bytes(16)).'.'.$ext;
-    if (!move_uploaded_file($tmp,$uploadDir.'/'.$name)) {
-      $errors[]=(string)$original.': nuk mund të ruhet në server.';
+    $imageInfo=@getimagesize($tmp);
+    $mimeType=$imageInfo['mime']??'';
+    $extensions=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
+    if (!isset($extensions[$mimeType])) {
+      $errors[]=(string)$original.': lejohet vetëm JPG, PNG ose WEBP deri në 5MB.';
       continue;
     }
 
-    $image=db()->prepare("INSERT INTO property_images(property_id,image_path) VALUES(?,?)");
-    $image->execute([$propertyId,$name]);
+    $imageData=file_get_contents($tmp);
+    if ($imageData===false) {
+      $errors[]=(string)$original.': skedari nuk mund të lexohet.';
+      continue;
+    }
+
+    $name=bin2hex(random_bytes(16)).'.'.$extensions[$mimeType];
+    $image=db()->prepare("INSERT INTO property_images(property_id,image_path,mime_type,image_data) VALUES(?,?,?,?)");
+    $image->bindValue(1,$propertyId,PDO::PARAM_INT);
+    $image->bindValue(2,$name,PDO::PARAM_STR);
+    $image->bindValue(3,$mimeType,PDO::PARAM_STR);
+    $image->bindValue(4,$imageData,PDO::PARAM_LOB);
+    $image->execute();
   }
 
   return $errors ? 'Prona u ruajt, por disa fotografi nuk u ngarkuan: '.implode(' ',$errors) : null;
@@ -122,7 +129,7 @@ $pageTitle='Prona';require __DIR__.'/includes/header.php';
 <?php if($edit): ?>
 <hr><h6>Fotografitë ekzistuese</h6><div class="d-flex gap-2 flex-wrap">
 <?php $imgs=db()->prepare("SELECT * FROM property_images WHERE property_id=?");$imgs->execute([$edit['id']]);foreach($imgs->fetchAll() as$img): ?>
-<div class="border p-2 text-center"><img src="<?=e(propertyImageUrl($img['image_path']))?>" style="width:120px;height:90px;object-fit:cover" alt=""><form method="post" class="mt-2"><input type="hidden" name="action" value="delete_image"><input type="hidden" name="image_id" value="<?=$img['id']?>"><input type="hidden" name="property_id" value="<?=$edit['id']?>"><button class="btn btn-sm btn-outline-danger">Fshi</button></form></div>
+<div class="border p-2 text-center"><img src="<?=e(propertyImageUrl((int)$img['id']))?>" style="width:120px;height:90px;object-fit:cover" alt=""><form method="post" class="mt-2"><input type="hidden" name="action" value="delete_image"><input type="hidden" name="image_id" value="<?=$img['id']?>"><input type="hidden" name="property_id" value="<?=$edit['id']?>"><button class="btn btn-sm btn-outline-danger">Fshi</button></form></div>
 <?php endforeach;?>
 </div>
 <?php endif;?>

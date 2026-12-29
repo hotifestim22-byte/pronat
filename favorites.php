@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $query = db()->prepare("SELECT p.*,c.name category_name,
-  (SELECT image_path FROM property_images WHERE property_id=p.id ORDER BY id LIMIT 1) image,
+  (SELECT id FROM property_images WHERE property_id=p.id ORDER BY id LIMIT 1) image_id,
   (SELECT AVG(rating) FROM property_ratings WHERE property_id=p.id) rating_average,
   (SELECT COUNT(*) FROM property_ratings WHERE property_id=p.id) rating_count
   FROM property_favorites f
@@ -52,8 +52,8 @@ require __DIR__ . '/includes/header.php';
     <?php foreach ($properties as $property): ?>
       <div class="col-md-6 col-lg-4">
         <article class="card property-card h-100">
-          <?php if ($property['image']): ?>
-            <img src="/uploads/<?=e($property['image'])?>" class="property-image" alt="<?=e($property['title'])?>" loading="lazy">
+          <?php if ($property['image_id']): ?>
+            <img src="<?=e(propertyImageUrl((int)$property['image_id']))?>" class="property-image" alt="<?=e($property['title'])?>" loading="lazy">
           <?php else: ?>
             <div class="property-image bg-dark d-flex align-items-center justify-content-center text-white"> <?=e(localizedText('Pa foto'))?> </div>
           <?php endif; ?>

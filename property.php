@@ -2,7 +2,7 @@
 require_once __DIR__ . '/includes/bootstrap.php';
 $id = (int)($_GET['id'] ?? 0);
 $stmt = db()->prepare("SELECT p.*,c.name category_name,u.name agent_name,u.email agent_email,
-  (SELECT image_path FROM property_images WHERE property_id=p.id ORDER BY id LIMIT 1) image,
+  (SELECT id FROM property_images WHERE property_id=p.id ORDER BY id LIMIT 1) image_id,
   (SELECT AVG(rating) FROM property_ratings WHERE property_id=p.id) rating_average,
   (SELECT COUNT(*) FROM property_ratings WHERE property_id=p.id) rating_count
   FROM properties p JOIN categories c ON c.id=p.category_id JOIN users u ON u.id=p.user_id
@@ -123,13 +123,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
   redirect('/property.php?id='.$id);
 }
-$images=db()->prepare("SELECT * FROM property_images WHERE property_id=?"); $images->execute([$id]); $images=$images->fetchAll();
+$images=db()->prepare("SELECT id FROM property_images WHERE property_id=?"); $images->execute([$id]); $images=$images->fetchAll();
 $pageTitle=$property['title']; require __DIR__.'/includes/header.php';
 ?>
 <a href="/index.php" class="btn btn-link px-0">&larr; Kthehu te ofertat</a>
 <div class="row g-4">
   <div class="col-lg-8">
-    <?php if ($images): ?><div class="property-gallery <?= count($images)===1?'property-gallery--single':'' ?>"><?php foreach ($images as $img): ?><img src="/uploads/<?= e($img['image_path']) ?>" class="property-gallery-image" alt="<?= e($property['title']) ?>" loading="lazy"><?php endforeach; ?></div>
+    <?php if ($images): ?><div class="property-gallery <?= count($images)===1?'property-gallery--single':'' ?>"><?php foreach ($images as $img): ?><img src="<?=e(propertyImageUrl((int)$img['id']))?>" class="property-gallery-image" alt="<?= e($property['title']) ?>" loading="lazy"><?php endforeach; ?></div>
     <?php else: ?><div class="bg-secondary text-white d-flex align-items-center justify-content-center" style="height:420px">Pa foto</div><?php endif; ?>
   </div>
   <div class="col-lg-4">

@@ -25,6 +25,7 @@ CREATE TABLE properties (
 CREATE TABLE property_images (
  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  property_id INT UNSIGNED NOT NULL, image_path VARCHAR(255) NOT NULL,
+ mime_type VARCHAR(32) NULL, image_data LONGBLOB NULL,
  CONSTRAINT fk_images_property FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 CREATE TABLE property_favorites (

@@ -8,7 +8,7 @@ $type = $_GET['type'] ?? 'Sale';
 $min = $_GET['min'] ?? '';
 $max = $_GET['max'] ?? '';
 $sql = "SELECT p.*, c.name AS category_name, u.name AS seller_name,
-        (SELECT image_path FROM property_images pi WHERE pi.property_id=p.id ORDER BY pi.id LIMIT 1) AS image,
+        (SELECT id FROM property_images pi WHERE pi.property_id=p.id ORDER BY pi.id LIMIT 1) AS image_id,
         (SELECT AVG(pr.rating) FROM property_ratings pr WHERE pr.property_id=p.id) AS rating_average,
         (SELECT COUNT(*) FROM property_ratings pr WHERE pr.property_id=p.id) AS rating_count
         FROM properties p JOIN categories c ON c.id=p.category_id JOIN users u ON u.id=p.user_id
@@ -84,8 +84,8 @@ require __DIR__ . '/includes/header.php';
   <?php if ($featuredProperty): ?>
     <article class="featured-property">
       <div class="featured-visual">
-        <?php if ($featuredProperty['image']): ?>
-          <img src="/uploads/<?= e($featuredProperty['image']) ?>" alt="<?= e($featuredProperty['title']) ?>">
+        <?php if ($featuredProperty['image_id']): ?>
+          <img src="<?=e(propertyImageUrl((int)$featuredProperty['image_id']))?>" alt="<?= e($featuredProperty['title']) ?>">
         <?php else: ?>
           <div class="featured-placeholder"><span>Pronë e veçuar</span><strong><?= e($featuredProperty['city']) ?></strong></div>
         <?php endif; ?>
@@ -121,8 +121,8 @@ require __DIR__ . '/includes/header.php';
 <?php foreach ($properties as $p): ?>
   <div class="col-md-6 col-lg-4">
     <div class="card property-card h-100">
-      <?php if ($p['image']): ?>
-        <img src="/uploads/<?= e($p['image']) ?>" class="property-image" alt="<?= e($p['title']) ?>">
+      <?php if ($p['image_id']): ?>
+        <img src="<?=e(propertyImageUrl((int)$p['image_id']))?>" class="property-image" alt="<?= e($p['title']) ?>">
       <?php else: ?>
         <div class="property-image bg-dark d-flex align-items-center justify-content-center text-white text-center p-3">
           <span>Pa foto</span>
