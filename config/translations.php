@@ -103,6 +103,7 @@ return [
     'Vlerësimet dhe të preferuarat' => ['Ratings and favorites', 'Bewertungen und Favoriten', 'Valutazioni e preferiti'],
     'Personi' => ['Person', 'Person', 'Persona'],
     'Titulli i pronës' => ['Property title', 'Immobilientitel', 'Titolo dell’immobile'],
+    'Harta e lokacionit të pronës' => ['Property location map', 'Karte des Immobilienstandorts', 'Mappa della posizione dell’immobile'],
     'Aktiviteti' => ['Activity', 'Aktivität', 'Attività'],
     'Koha' => ['Date', 'Zeitpunkt', 'Data'],
     'E ruajti te të preferuarat' => ['Saved it to favorites', 'Hat es zu Favoriten hinzugefügt', 'Lo ha aggiunto ai preferiti'],

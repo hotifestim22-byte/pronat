@@ -149,14 +149,23 @@ $pageTitle=$property['title']; require __DIR__.'/includes/header.php';
 <section class="map-section mt-4">
   <div class="mb-3"><span class="section-kicker">Lokacioni</span><h2 class="h4 mb-0"><?= e($property['city']) ?></h2></div>
   <?php if ($property['latitude'] !== null && $property['longitude'] !== null): ?>
-    <div id="property-detail-map" class="property-map property-map--detail"></div>
-    <script type="application/json" id="property-detail-map-data"><?= json_encode([
-      'title' => $property['title'],
-      'city' => $property['city'],
-      'address' => $property['address'],
-      'latitude' => (float)$property['latitude'],
-      'longitude' => (float)$property['longitude'],
-    ], JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT) ?></script>
+    <?php
+      $latitude=(float)$property['latitude'];
+      $longitude=(float)$property['longitude'];
+      $mapBounds=implode(',',[
+        number_format($longitude-0.01,7,'.',''),
+        number_format($latitude-0.006,7,'.',''),
+        number_format($longitude+0.01,7,'.',''),
+        number_format($latitude+0.006,7,'.',''),
+      ]);
+      $mapMarker=number_format($latitude,7,'.','').','.number_format($longitude,7,'.','');
+      $mapUrl='https://www.openstreetmap.org/export/embed.html?'.http_build_query([
+        'bbox'=>$mapBounds,
+        'layer'=>'mapnik',
+        'marker'=>$mapMarker,
+      ],'','&',PHP_QUERY_RFC3986);
+    ?>
+    <iframe class="property-map property-map--detail" src="<?=e($mapUrl)?>" title="<?=e(localizedText('Harta e lokacionit të pronës'))?>" loading="lazy" referrerpolicy="no-referrer"></iframe>
   <?php else: ?>
     <div class="alert alert-info mb-0">Shitësi nuk e ka shtuar lokacionin e saktë në hartë.</div>
   <?php endif; ?>

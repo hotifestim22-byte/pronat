@@ -100,6 +100,7 @@ h2 { margin-bottom: 1.25rem; }
   box-shadow: var(--shadow);
 }
 .property-map--detail { min-height: 320px; }
+iframe.property-map--detail { display: block; height: 320px; }
 .property-map--picker { min-height: 390px; cursor: crosshair; }
 .property-map .leaflet-popup-content-wrapper {
   border-radius: 13px;
