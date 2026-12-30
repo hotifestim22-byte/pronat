@@ -22,6 +22,7 @@
         <?php if ($user): ?>
           <li class="nav-item"><a class="nav-link" href="/dashboard.php">Dashboard</a></li>
           <li class="nav-item"><a class="nav-link" href="/favorites.php">Të preferuarat</a></li>
+          <li class="nav-item"><a class="nav-link" href="/shared_properties.php">Të ndara me mua</a></li>
           <?php if ($user['role'] === 'agent'): ?>
             <li class="nav-item"><a class="nav-link" href="/properties.php">Menaxho pronat</a></li>
           <?php endif; ?>

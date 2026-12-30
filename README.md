@@ -15,6 +15,8 @@ Për përgjigjet me email nga administratori, caktoni `MAIL_FROM` në `.env` me 
 
 Fotot e pronave ruhen në databazën MySQL që të mos humbin gjatë ridislokimit. Për databazat ekzistuese, ekzekutoni `migrations/2026_12_29_persist_property_images.sql` para ngarkimit të kodit të ri. Fotot e vjetra që janë zhdukur nga serveri duhet të ngarkohen përsëri.
 
+Për ndarjen e pronave me llogari të tjera, ekzekutoni `migrations/2026_12_29_property_shares.sql` në databazat ekzistuese para ngarkimit të kodit. Përdoruesi marrës e gjen pronën te “Të ndara me mua”; WhatsApp dhe Viber shfaqen si ikona për t’u lidhur më vonë.
+
 Llogaria fillestare: `admin@realestate.com` / `password`.
 
 ## Testim i shpejtë

@@ -67,6 +67,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       flash('success','Vlerësimi u ruajt.');
     }
     redirect('/property.php?id='.$id);
+  } elseif ($action==='share') {
+    if (!$user) {
+      flash('error','Kyçu për ta ndarë pronën me një përdorues tjetër.');
+    } else {
+      $recipientEmail=$_POST['recipient_email']??'';
+      $recipientEmail=is_string($recipientEmail)?trim($recipientEmail):'';
+      if (!filter_var($recipientEmail,FILTER_VALIDATE_EMAIL)) {
+        flash('error','Shkruani email-in e vlefshëm të llogarisë së marrësit.');
+      } elseif (strcasecmp($recipientEmail,$user['email'])===0) {
+        flash('error','Nuk mund t’ia dërgoni pronën llogarisë suaj.');
+      } else {
+        $recipientQuery=db()->prepare("SELECT id FROM users WHERE email=? LIMIT 1");
+        $recipientQuery->execute([$recipientEmail]);
+        $recipientId=$recipientQuery->fetchColumn();
+        if ($recipientId===false) {
+          flash('error','Nuk u gjet llogari me atë email.');
+        } else {
+          $share=db()->prepare("INSERT INTO property_shares(property_id,sender_id,recipient_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE shared_at=CURRENT_TIMESTAMP");
+          $share->execute([$id,$user['id'],$recipientId]);
+          flash('success','Prona u nda me sukses. Marrësi mund ta gjejë te “Të ndara me mua”.');
+        }
+      }
+    }
+    redirect('/property.php?id='.$id);
   } elseif ($action!=='inquiry') {
     http_response_code(400);
     exit(localizedText('Veprimi nuk është i vlefshëm.'));
@@ -143,6 +167,34 @@ $pageTitle=$property['title']; require __DIR__.'/includes/header.php';
       <p class="mb-1"><strong>Sipërfaqja:</strong> <?= e((string)$property['area_m2']) ?> m²</p>
       <p><strong>Kategoria:</strong> <?= e($property['category_name']) ?></p>
       <hr><p><?= nl2br(e($property['description'])) ?></p>
+      <details class="mt-3">
+        <summary class="btn btn-outline-primary">Ndaje pronën</summary>
+        <div class="mt-3">
+          <?php if ($user): ?>
+            <form method="post" class="mb-3">
+              <input type="hidden" name="csrf_token" value="<?=e(csrfToken())?>">
+              <input type="hidden" name="action" value="share">
+              <label class="form-label" for="share-recipient-email">Email-i i llogarisë në RealEstate</label>
+              <div class="input-group">
+                <input class="form-control" id="share-recipient-email" name="recipient_email" type="email" maxlength="150" autocomplete="email" required>
+                <button class="btn btn-primary">Dërgo</button>
+              </div>
+            </form>
+          <?php else: ?>
+            <a class="btn btn-primary mb-3" href="/login.php?return=<?=rawurlencode('/property.php?id='.$id)?>">Kyçu për ta ndarë me llogari</a>
+          <?php endif; ?>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-success" disabled title="WhatsApp do të lidhet më vonë">
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l5.4-1.3A9.5 9.5 0 1 0 12 2Zm0 17.2a7.7 7.7 0 0 1-3.9-1.1l-.3-.2-3.2.8.8-3.1-.2-.3A7.7 7.7 0 1 1 12 19.2Zm4.2-5.8c-.2-.1-1.3-.7-1.5-.8-.2-.1-.4-.1-.5.1-.2.2-.6.8-.8.9-.1.2-.3.2-.5.1-.2-.1-.9-.3-1.8-1.1-.7-.6-1.1-1.3-1.2-1.5-.1-.2 0-.3.1-.4l.4-.5c.1-.1.2-.2.2-.4.1-.1 0-.3 0-.4s-.5-1.2-.7-1.6c-.2-.4-.4-.4-.5-.4h-.4c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 1.8s.8 2.1.9 2.3c.1.2 1.6 2.4 3.8 3.3.5.2.9.4 1.2.4.5.2 1 .1 1.3.1.4-.1 1.3-.5 1.4-1 .2-.5.2-.9.1-1-.1-.1-.3-.2-.5-.3Z"/></svg>
+              WhatsApp
+            </button>
+            <button type="button" class="btn btn-outline-secondary" disabled title="Viber do të lidhet më vonë">
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C6.5 2 2 5.8 2 10.5c0 2.3 1.1 4.4 3 5.9L4.4 21l5-2.2c.8.2 1.7.3 2.6.3 5.5 0 10-3.8 10-8.5S17.5 2 12 2Zm-3.1 5.1c.2-.2.5-.3.7-.2l1.2.6c.3.1.4.5.3.8l-.4.9c.4.8 1.1 1.5 1.9 1.9l.9-.4c.3-.1.7 0 .8.3l.6 1.2c.1.3 0 .6-.2.7-.5.4-1.1.6-1.7.5-2.3-.4-4.9-3-5.3-5.3-.1-.6.2-1.2.5-1.7Zm7.8 7.8c-.1.2-.3.4-.6.4a7 7 0 0 1-1.1-.1l.3-1.2c.2 0 .4.1.7.1.3 0 .6-.1.8-.3l.9.9ZM14.3 5.6l.3-1.2a6.5 6.5 0 0 1 5 5l-1.2.3a5.3 5.3 0 0 0-4.1-4.1Zm-.6 2.4.3-1.2a4 4 0 0 1 2.8 2.8l-1.2.3a2.8 2.8 0 0 0-1.9-1.9Z"/></svg>
+              Viber
+            </button>
+          </div>
+        </div>
+      </details>
     </div></div>
   </div>
 </div>
